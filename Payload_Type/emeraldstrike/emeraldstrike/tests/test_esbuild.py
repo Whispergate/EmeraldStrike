@@ -118,7 +118,9 @@ class TestAssembleRDI:
         bootstrap = b"\xcc" * 300
         dll = b"MZ" + b"A" * 100
         blob = esbuild.assemble_rdi(bootstrap, dll)
-        assert len(blob) == 300 + 12 + 102
+        # Frozen contract: 16-byte descriptor (12 field bytes + 4 reserved),
+        # DLL bytes start at descriptor+16 - rdi_main.cc reads them there.
+        assert len(blob) == 300 + 16 + 102
         magic, dll_size = struct.unpack("<II", blob[300:308])
         xor_key = blob[308]
         version = blob[309]
@@ -128,13 +130,14 @@ class TestAssembleRDI:
         assert 1 <= xor_key <= 255
         assert version == 1
         assert flags == 0
+        assert blob[312:316] == b"\x00\x00\x00\x00"   # reserved padding
 
     def test_xor_round_trip(self):
         bootstrap = b"\x90" * 256
         dll = os.urandom(500)
         blob = esbuild.assemble_rdi(bootstrap, dll)
         xor_key = blob[len(bootstrap) + 8]
-        body = blob[len(bootstrap) + 12:]
+        body = blob[len(bootstrap) + 16:]
         assert bytes(b ^ xor_key for b in body) == dll
         assert blob[:len(bootstrap)] == bootstrap
 

@@ -869,7 +869,10 @@ class EmeraldStrike(PayloadType):
             "-fno-ident", "-fno-builtin", "-s", "-w", "-std=c++20",
             "-fno-exceptions", "-fno-stack-protector",
             "-fno-function-sections", "-fno-zero-initialized-in-bss",
-            "-fpack-struct=8", "-mno-sse", "-masm=intel",
+            "-fpack-struct=8", "-mno-sse",
+            # NOTE: no -masm=intel here - rdi_main.cc uses AT&T inline asm
+            # (PEB read via gs:0x60, pattern proven in _wrap_in_pe) and will
+            # not assemble under Intel mode.
             "-fms-extensions", "-fno-jump-tables",
             f"-I{os.path.join(build_path, 'include')}",
         ] + sysroot_flags

@@ -4,6 +4,8 @@
 #ifdef INCLUDE_RPFWD
 
 #include "common.h"
+#include "parser.h"
+#include "package.h"
 
 // Winsock constants shared with socks.h (safe to redefine; preprocessor
 // silently accepts identical redefinitions and the values never diverge)

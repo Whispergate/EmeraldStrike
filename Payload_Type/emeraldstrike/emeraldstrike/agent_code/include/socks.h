@@ -4,6 +4,8 @@
 #ifdef INCLUDE_SOCKS_PROXY
 
 #include "common.h"
+#include "parser.h"
+#include "package.h"
 
 // -- Winsock constants (no winsock2.h in PIC builds) --
 #define WS_AF_INET          2

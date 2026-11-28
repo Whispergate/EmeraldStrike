@@ -33,3 +33,28 @@ _rip_tag:
     pop     rdi
     pop     rsi
     ret
+
+; ── ___chkstk_ms ────────────────────────────────────────────────────────────
+; rdi_main's frame is ~5KB (decrypted header copy + section table + the CS
+; ALLOCATED_MEMORY/USER_DATA structs), so clang emits a call to the mingw
+; stack-probe routine in its prologue. -nostdlib provides nothing; the DLL
+; gets it from mingw's crt, the bootstrap gets it here. Semantics are the
+; standard mingw-w64 ___chkstk_ms: RAX = frame size, probe pages downward
+; from the caller's RSP so the OS grows the committed stack (guard pages).
+global ___chkstk_ms
+___chkstk_ms:
+    push    rcx
+    cmp     rax, 0x1000
+    lea     rcx, [rsp + 8]     ; = original RSP (ret addr slot)
+    jb      .chk_end
+.chk_loop:
+    sub     rcx, 0x1000
+    test    qword [rcx], rcx   ; touch the page - grows the stack
+    sub     rax, 0x1000
+    cmp     rax, 0x1000
+    ja      .chk_loop
+.chk_end:
+    sub     rcx, rax
+    test    qword [rcx], rcx
+    pop     rcx
+    ret

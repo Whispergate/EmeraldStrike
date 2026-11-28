@@ -466,8 +466,10 @@ extern "C" void rdi_main(unsigned char* base) {
     {
         xwstr(n_k32, L"kernel32.dll");
         xwstr(n_nt,  L"ntdll.dll");
-        u32 h_k32 = hsh_w(n_k32, (u16)(sizeof(n_k32) / sizeof(wchar_t) - 1));
-        u32 h_nt  = hsh_w(n_nt,  (u16)(sizeof(n_nt)  / sizeof(wchar_t) - 1));
+        /* wchar_t and u16 are both 16-bit on Windows targets but remain
+           distinct C++ types - cast at the boundary. */
+        u32 h_k32 = hsh_w((const u16*)n_k32, (u16)(sizeof(n_k32) / sizeof(wchar_t) - 1));
+        u32 h_nt  = hsh_w((const u16*)n_nt,  (u16)(sizeof(n_nt)  / sizeof(wchar_t) - 1));
         kernel32 = rdi_find_module(h_k32);
         if (!kernel32) return;
         ntdll = rdi_find_module(h_nt);   /* optional; may be 0 */

