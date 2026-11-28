@@ -1,0 +1,25 @@
+# Normalize all text to LF: the build container compiles these files on Linux
+# (mingw/clang) and CRLF has broken Docker builds before (shebangs, asm labels).
+* text=auto eol=lf
+*.py text eol=lf
+*.cc text eol=lf
+*.h text eol=lf
+*.hpp text eol=lf
+*.asm text eol=lf
+*.ld text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+Makefile text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.gif binary
+*.zip binary
+*.bin binary
+*.o binary
+*.obj binary
+*.exe binary
+*.dll binary
