@@ -3,8 +3,11 @@ import os
 import re
 import struct
 
-AGENT = os.path.join(os.path.dirname(__file__), "..", "Payload_Type", "emeraldstrike", "emeraldstrike", "agent_code")
-BUILDER = os.path.join(os.path.dirname(__file__), "..", "Payload_Type", "emeraldstrike", "emeraldstrike", "agent_functions", "builder.py")
+# Tests live at Payload_Type/emeraldstrike/emeraldstrike/tests; the agent code
+# and builder are siblings of this directory.
+AGENT = os.path.join(os.path.dirname(__file__), "..", "agent_code")
+BUILDER = os.path.join(os.path.dirname(__file__), "..", "agent_functions", "builder.py")
+ESBUILD = os.path.join(AGENT, "esbuild.py")
 
 
 def read(*p):
@@ -108,7 +111,10 @@ class TestBuilder:
         assert '"azure_blob"' in self.b
 
     def test_transport_define(self):
-        assert "#define AZURE_BLOB_TRANSPORT" in self.b
+        # Transport defines moved to the shared renderer (esbuild.py)
+        with open(ESBUILD, "r", encoding="utf-8", errors="replace") as f:
+            esb = f.read()
+        assert '"azure_blob": "#define AZURE_BLOB_TRANSPORT"' in esb
 
     def test_provisioning_rpc(self):
         assert 'ServiceName="azure_blob"' in self.b
@@ -122,12 +128,20 @@ class TestBuilder:
         assert "account_key" not in self.b
 
     def test_serialize_matches_parse_order(self):
+        # Serialization moved into esbuild.config_bytes; the azure_blob tail
+        # must pack endpoint, container, sas in that order (parse_config order)
+        with open(ESBUILD, "r", encoding="utf-8", errors="replace") as f:
+            esb = f.read()
+        i = esb.index('cfg.transport == "azure_blob"')
+        tail = esb[i:]
+        assert tail.index("_pack_string(cfg.azure_endpoint)") < tail.index("_pack_string(cfg.azure_container)") < tail.index("_pack_string(cfg.azure_sas)")
+
+    def test_builder_maps_provision_into_config(self):
+        # The builder maps the provisioned blob fields into esbuild.Config
+        assert "def _esbuild_config(self, c2_profile, c2_params, blob_provision," in self.b
         assert 'blob_provision["host"]' in self.b
         assert 'blob_provision["container_name"]' in self.b
         assert 'blob_provision["sas_token"]' in self.b
-
-    def test_serialize_signature_takes_provision(self):
-        assert "def _serialize_config(self, c2_profile, c2_params, blob_provision=None)" in self.b
 
     def test_provision_failure_aborts_build(self):
         assert "raise Exception(f\"Azure container provisioning failed" in self.b
@@ -155,7 +169,8 @@ class TestUdrlDisablesEvasion:
         assert 'operand=HideConditionOperand.EQ, value="udrl-vs"' in stomp
 
     def test_spoof_forced_none_under_udrl(self):
-        assert 'if loader_type == "udrl-vs":\n            cs_spoof = "none"' in self.b
+        # The udrl-vs gate now lives in the builder's Config mapping
+        assert 'if loader_type == "udrl-vs":\n            spoof_mode = "none"' in self.b
 
     def test_stomp_forced_off_under_udrl(self):
         assert 'if loader_type == "udrl-vs":\n            module_stomp = False' in self.b

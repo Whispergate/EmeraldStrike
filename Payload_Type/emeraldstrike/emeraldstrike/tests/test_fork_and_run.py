@@ -18,10 +18,12 @@ import importlib.util
 
 # ── Path setup ──
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAYLOAD_TYPE = os.path.join(REPO, "Payload_Type", "emeraldstrike")
-AGENT_CODE = os.path.join(PAYLOAD_TYPE, "emeraldstrike", "agent_code")
-AGENT_FUNCS = os.path.join(PAYLOAD_TYPE, "emeraldstrike", "agent_functions")
+# Tests live at Payload_Type/emeraldstrike/emeraldstrike/tests; the agent
+# code and builder are siblings, the translator one level up.
+PAYLOAD_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAYLOAD_TYPE = os.path.dirname(PAYLOAD_DIR)
+AGENT_CODE = os.path.join(PAYLOAD_DIR, "agent_code")
+AGENT_FUNCS = os.path.join(PAYLOAD_DIR, "agent_functions")
 TRANSLATOR = os.path.join(PAYLOAD_TYPE, "translator")
 
 sys.path.insert(0, TRANSLATOR)
@@ -268,17 +270,18 @@ class TestCSourceFiles:
 # ── Config / Builder integration tests ──
 
 class TestBuilderIntegration:
-    """Verify config.h placeholders and builder.py methods."""
+    """Verify the config template and builder.py methods (config stamping
+    moved from include/config.h to templates/config.h.j2 + esbuild.py)."""
 
-    def test_config_h_has_clr_placeholder(self):
-        path = os.path.join(AGENT_CODE, "include", "config.h")
+    def test_config_template_has_clr_placeholder(self):
+        path = os.path.join(AGENT_CODE, "templates", "config.h.j2")
         content = open(path).read()
-        assert "%CLR_BOOTSTRAP_DEFINE%" in content
+        assert "{{ clr_bootstrap_define }}" in content
 
-    def test_config_h_has_bof_placeholder(self):
-        path = os.path.join(AGENT_CODE, "include", "config.h")
+    def test_config_template_has_bof_placeholder(self):
+        path = os.path.join(AGENT_CODE, "templates", "config.h.j2")
         content = open(path).read()
-        assert "%BOF_BOOTSTRAP_DEFINE%" in content
+        assert "{{ bof_bootstrap_define }}" in content
 
     def test_builder_has_clr_build_method(self):
         path = os.path.join(AGENT_FUNCS, "builder.py")
@@ -296,11 +299,16 @@ class TestBuilderIntegration:
         assert "BOF_BOOTSTRAP_BYTES" in content
         assert "BOF_BOOTSTRAP_SIZE" in content
 
-    def test_builder_stamps_both_placeholders(self):
+    def test_builder_stamps_both_bootstraps(self):
+        # Both bootstrap define strings flow into esbuild.Config and out
+        # through the shared renderer
         path = os.path.join(AGENT_FUNCS, "builder.py")
         content = open(path).read()
-        assert "CLR_BOOTSTRAP_DEFINE" in content
-        assert "BOF_BOOTSTRAP_DEFINE" in content
+        esb = open(os.path.join(AGENT_CODE, "esbuild.py")).read()
+        assert "clr_bootstrap_define" in content
+        assert "bof_bootstrap_define" in content
+        assert "clr_bootstrap_define: str" in esb
+        assert "bof_bootstrap_define: str" in esb
 
     def test_builder_entry_points_differ(self):
         """CLR uses clr_entry, BOF uses bof_entry."""

@@ -6,7 +6,23 @@ matching the Cobalt Strike delivery model. Vault 7/8 principles: bias work to
 build time, small composable components, honest obfuscation, empirical
 characterization matrix.
 
-Date: 2026-11-28 · Branch: feature off Dev · Status: DRAFT — pending user answers
+Date: 2026-11-28 · Branch: rdll-rearchitecture (off Dev) · Status: EXECUTING
+
+## Locked decisions (user, 2026-11-28)
+
+1. RDLL-first: default artifact = PIC reflective bootstrap + embedded agent DLL.
+2. Flat PIC mode RETIRED entirely (not kept as secondary). Agent self-stomping
+   goes with it; module stomping for injection (fork_and_run overload) and
+   module_shift stay. Loader-side stomping is loader territory.
+3. Shared renderer: standalone build.py CLI and Mythic builder.py both render
+   config.h from the same templates/ via pydantic Config (user-mandated
+   FrogLdrReborn pattern).
+4. T2 acceptance gate: naive VirtualAlloc(RWX)+memcpy+jump runner (unmodified).
+5. Feature branch rdll-rearchitecture, atomic commit per phase, merge on T2.
+
+Additional: per-build XOR key on the embedded DLL; x64 first (x86 RDI later);
+CFG-host stage-1 execution remains loader territory (documented limitation);
+Ekko keeps encrypting the mapped image in place.
 
 ---
 

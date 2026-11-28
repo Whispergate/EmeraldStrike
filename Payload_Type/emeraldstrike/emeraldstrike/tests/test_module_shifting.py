@@ -7,10 +7,9 @@ import os
 import re
 import pytest
 
-AGENT_CODE = os.path.join(os.path.dirname(__file__), "..",
-    "Payload_Type", "emeraldstrike", "emeraldstrike", "agent_code")
-AGENT_FUNCS = os.path.join(os.path.dirname(__file__), "..",
-    "Payload_Type", "emeraldstrike", "emeraldstrike", "agent_functions")
+AGENT_CODE = os.path.join(os.path.dirname(__file__), "..", "agent_code")
+AGENT_FUNCS = os.path.join(os.path.dirname(__file__), "..", "agent_functions")
+ESBUILD = os.path.join(AGENT_CODE, "esbuild.py")
 
 def read(relpath):
     with open(os.path.join(AGENT_CODE, relpath), "r", encoding="utf-8", errors="replace") as f:
@@ -18,6 +17,10 @@ def read(relpath):
 
 def read_py(relpath):
     with open(os.path.join(AGENT_FUNCS, relpath), "r", encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+def read_esb():
+    with open(ESBUILD, "r", encoding="utf-8", errors="replace") as f:
         return f.read()
 
 # ─── Module Stomp Header (shift extensions) ───
@@ -239,18 +242,24 @@ class TestBuilderWiring:
         assert not hc.rstrip().endswith("value=True")
 
     def test_shift_implies_stomp_define(self):
-        # Module shifting REMOVED (2026-11-08): the builder must never emit
-        # shift defines - the shift path's second loader entry re-enters with
-        # live DRs and crashes with an unhandled #DB. Parameters are still
-        # accepted (payload-definition compatibility) but silently ignored.
-        assert 'defines.append("#define INCLUDE_EVASION_MODULE_SHIFT")' not in self.src
-        assert 'defines.append("#define MODULE_SHIFT_PAD 1")' not in self.src
-        assert 'defines.append("#define MODULE_SHIFT_BOOTSTRAP 1")' not in self.src
-        assert "REMOVED (2026-11-08)" in self.src
+        # Module shifting REMOVED (2026-11-08): neither the builder nor the
+        # shared renderer may ever emit shift defines - the shift path's
+        # second loader entry re-enters with live DRs and crashes with an
+        # unhandled #DB. Parameters are still accepted (payload-definition
+        # compatibility) but silently ignored.
+        for src in (self.src, read_esb()):
+            assert 'defines.append("#define INCLUDE_EVASION_MODULE_SHIFT")' not in src
+            assert 'defines.append("#define MODULE_SHIFT_PAD 1")' not in src
+            assert 'defines.append("#define MODULE_SHIFT_BOOTSTRAP 1")' not in src
+        assert "REMOVED (2026-11-08)" in read_esb()
 
     def test_shift_disabled_under_udrl(self):
-        # force-disabled for udrl-vs like module_stomp
-        assert self.src.count('if loader_type == "udrl-vs":') >= 3
+        # force-disabled for udrl-vs like module_stomp - the gates now live in
+        # the builder's Config mapping (loader_type) and the renderer's define
+        # block (cfg.loader_type)
+        assert self.src.count('if loader_type == "udrl-vs":') >= 2
+        esb = read_esb()
+        assert esb.count('if cfg.loader_type == "udrl-vs":') >= 3
 
 
 # ─── Config guards ───
@@ -258,7 +267,9 @@ class TestBuilderWiring:
 class TestConfigGuards:
     @pytest.fixture(autouse=True)
     def load(self):
-        self.src = read("include/config.h")
+        # config stamping moved to templates/config.h.j2 (include/config.h is
+        # now dead to the build; the renderer writes the copied tree's copy)
+        self.src = read("templates/config.h.j2")
 
     def test_no_hardcoded_shift_defines(self):
         # shift is a build parameter - must never be baked into the template
@@ -267,10 +278,12 @@ class TestConfigGuards:
         assert "MODULE_SHIFT_BOOTSTRAP" not in self.src
 
     def test_placeholders_intact(self):
-        for ph in ["%TRANSPORT_DEFINE%", "%CONFIG_BYTES%", "%COMMAND_DEFINES%",
-                   "%EVASION_DEFINES%", "%SLEEPMASK_COFF_DEFINE%",
-                   "%CLR_BOOTSTRAP_DEFINE%", "%BOF_BOOTSTRAP_DEFINE%"]:
+        # jinja2 equivalents of the retired %PLACEHOLDER% stamps
+        for ph in ["{{ transport_define }}", "{{ config_hex }}",
+                   "{{ evasion_defines }}", "{{ sleepmask_coff_define }}",
+                   "{{ clr_bootstrap_define }}", "{{ bof_bootstrap_define }}"]:
             assert ph in self.src, f"Missing placeholder: {ph}"
+        assert "{% for macro, selected in command_lines %}" in self.src
 
     def test_existing_constants_untouched(self):
         assert "INJECT_HELLSHALL" in self.src

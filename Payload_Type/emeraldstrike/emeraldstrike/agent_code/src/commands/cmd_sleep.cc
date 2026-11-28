@@ -7,6 +7,15 @@ VOID cmd_sleep(PINSTANCE inst, PPARSER args, PPACKAGE response) {
     DWORD interval = parser_int32(args);
     DWORD jitter   = parser_int32(args);
 
+    // Floor the interval at 1 second: `sleep 0 0` stores sleep_ms=0 and the
+    // beacon loop hot-spins get_tasking until the callback wedges. Negative
+    // values arrive as huge DWORDs (> INT32_MAX) - clamp those to 1s too.
+    // The response message below reads the stored value, so the operator
+    // sees the clamped interval that was actually set.
+    if (interval == 0 || interval > 0x7FFFFFFF) {
+        interval = 1;
+    }
+
     inst->Config.sleep_ms = interval * 1000;
     if (jitter <= 100) {
         inst->Config.jitter = jitter;

@@ -6,10 +6,9 @@ import os
 import re
 import pytest
 
-AGENT_CODE = os.path.join(os.path.dirname(__file__), "..",
-    "Payload_Type", "emeraldstrike", "emeraldstrike", "agent_code")
-AGENT_FUNCS = os.path.join(os.path.dirname(__file__), "..",
-    "Payload_Type", "emeraldstrike", "emeraldstrike", "agent_functions")
+AGENT_CODE = os.path.join(os.path.dirname(__file__), "..", "agent_code")
+AGENT_FUNCS = os.path.join(os.path.dirname(__file__), "..", "agent_functions")
+ESBUILD = os.path.join(AGENT_CODE, "esbuild.py")
 
 def read(relpath):
     with open(os.path.join(AGENT_CODE, relpath), "r", encoding="utf-8", errors="replace") as f:
@@ -17,6 +16,10 @@ def read(relpath):
 
 def read_py(relpath):
     with open(os.path.join(AGENT_FUNCS, relpath), "r", encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+def read_esb():
+    with open(ESBUILD, "r", encoding="utf-8", errors="replace") as f:
         return f.read()
 
 # ─── HellsHall Header ───
@@ -327,7 +330,8 @@ class TestBuilder:
         assert "indirect_syscalls" in self.src
 
     def test_hellshall_define_stamping(self):
-        assert "INCLUDE_EVASION_HELLSHALL" in self.src
+        # The define block moved from builder.py to esbuild.py
+        assert "INCLUDE_EVASION_HELLSHALL" in read_esb()
 
     def test_param_is_boolean(self):
         # Find the indirect_syscalls param definition
@@ -402,7 +406,8 @@ class TestHashResolutionOption:
         assert "dynamic" in block and "static" in block
 
     def test_builder_stamps_define(self):
-        assert "#define HH_HASH_DYNAMIC" in self.builder
+        # HH_HASH_DYNAMIC is emitted by the shared renderer (esbuild.py)
+        assert "#define HH_HASH_DYNAMIC" in read_esb()
 
 
 # ─── Early Cascade injection (Outflank 2024 / Cracked5pider PoC) ───
@@ -421,8 +426,9 @@ class TestEarlyCascade:
         assert re.search(r"#define\s+INJECT_HELLSHALL\s+4", self.cfg)
 
     def test_builder_choice(self):
-        assert '"cascade"' in self.builder
-        assert '"cascade": "INJECT_CASCADE"' in self.builder
+        assert '"cascade"' in self.builder or '"cascade"' in read_esb()
+        # The injection-technique map moved to esbuild.py
+        assert '"cascade": "INJECT_CASCADE"' in read_esb()
 
     def test_stub_present_and_patched(self):
         # the PI shim-callback stub with its four runtime patch sites

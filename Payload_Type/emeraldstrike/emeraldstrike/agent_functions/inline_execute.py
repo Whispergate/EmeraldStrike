@@ -89,6 +89,53 @@ def _bof_pack(fmt: str, args: list) -> bytes:
     return buf
 
 
+# Type names accepted in a coff_arguments TypedArray entry, mapped to their
+# zZisb pack chars. Forge's container fills coff_arguments with [type, value]
+# pairs using the zZisb chars themselves (see forge's buildBofCommand); the
+# TypedArray UI and Apollo-style parsers use the long names. Accept both.
+_TYPED_ENTRY_TYPES = {
+    "i": "i", "int": "i", "int32": "i", "integer": "i",
+    "s": "s", "short": "s", "int16": "s",
+    "z": "z", "string": "z",
+    "Z": "Z", "wstring": "Z", "wchar": "Z",
+    "b": "b", "base64": "b",
+}
+
+
+def _normalize_coff_entry(idx: int, entry) -> tuple:
+    """Normalize one coff_arguments TypedArray entry to (zZisb char, value).
+
+    Accepts the two shapes this parameter can arrive in:
+    - [type, value] pairs, as forge's container adds them directly
+      (e.g. ["z", "DC01$"], ["i", 5]); type may be a zZisb char or a long
+      name.
+    - "type:value" strings, which is how a TypedArray can be submitted from
+      the UI.
+
+    The value is returned as-is; the caller stringifies it and _bof_pack does
+    the strict per-type conversion (so int/base64 errors surface with the
+    offending position).
+    """
+    if isinstance(entry, str):
+        t, sep, v = entry.partition(":")
+        if not sep:
+            raise BOFArgError(
+                f"coff argument {idx} ('{entry}') is not a 'type:value' entry"
+            )
+        entry = [t, v]
+    if not (isinstance(entry, (list, tuple)) and len(entry) == 2):
+        raise BOFArgError(
+            f"coff argument {idx} ({entry!r}) must be a [type, value] pair"
+        )
+    c = _TYPED_ENTRY_TYPES.get(str(entry[0]).strip())
+    if c is None:
+        raise BOFArgError(
+            f"coff argument {idx} has unknown type '{entry[0]}' "
+            f"(valid: int, short, string, wstring, base64)"
+        )
+    return c, entry[1]
+
+
 class InlineExecuteArguments(TaskArguments):
     def __init__(self, command_line, **kwargs):
         super().__init__(command_line, **kwargs)
@@ -146,6 +193,31 @@ class InlineExecuteArguments(TaskArguments):
                 ],
             ),
             CommandParameter(
+                name="coff_arguments",
+                cli_name="CoffArguments",
+                display_name="Coff Arguments",
+                type=ParameterType.TypedArray,
+                default_value=[],
+                choices=["int", "short", "string", "wstring", "base64"],
+                description="Typed BOF arguments, filled by forge's forge_bof_* alias commands. Each entry is [type, value] with type int/short/string/wstring/base64; entries are folded container-side into bof_args in the same CS bof_pack byte format that Arguments+ArgumentTypes produce. Takes precedence over Arguments when both are supplied.",
+                parameter_group_info=[
+                    ParameterGroupInfo(required=False, group_name="Default", ui_position=5),
+                    ParameterGroupInfo(required=False, group_name="New", ui_position=5),
+                ],
+            ),
+            CommandParameter(
+                name="bof_entrypoint",
+                cli_name="BofEntrypoint",
+                display_name="BOF Entrypoint",
+                type=ParameterType.String,
+                default_value="go",
+                description="COFF entry function name (filled by forge). Only 'go' is supported: the loader resolves the hardcoded 'go' (or '_go') symbol. Tasking any other value fails loudly instead of executing the wrong symbol.",
+                parameter_group_info=[
+                    ParameterGroupInfo(required=False, group_name="Default", ui_position=6),
+                    ParameterGroupInfo(required=False, group_name="New", ui_position=6),
+                ],
+            ),
+            CommandParameter(
                 name="fork_and_run",
                 cli_name="ForkAndRun",
                 display_name="Fork & Run",
@@ -189,7 +261,7 @@ class InlineExecuteCommand(CommandBase):
     needs_admin = False
     help_cmd = "inline_execute -BOF <bof.o> [-Arguments 'args'] [-ArgumentTypes '<zZisb fmt>']"
     description = "Execute a Beacon Object File (BOF) inline"
-    version = 4
+    version = 5
     supported_ui_features = []
     author = "@Lavender-exe"
     attackmapping = ["T1059"]
@@ -219,6 +291,21 @@ class InlineExecuteCommand(CommandBase):
         response = PTTaskCreateTaskingMessageResponse(
             TaskID=taskData.Task.ID, Success=True,
         )
+
+        # The COFF loader resolves the entry symbol hardcoded - it only looks
+        # for the "go" (or "_go") symbol (coff_loader.cc / bof_bootstrap.cc) -
+        # and the wire schema has no field for a configurable entrypoint. If
+        # forge (or an operator) asks for anything else, fail the task loudly
+        # instead of silently executing the wrong symbol.
+        entrypoint = taskData.args.get_arg("bof_entrypoint") or ""
+        if entrypoint and entrypoint != "go":
+            response.Success = False
+            response.Error = (
+                f"Unsupported BOF entrypoint '{entrypoint}': the EmeraldStrike "
+                "COFF loader only resolves the hardcoded \"go\" (or \"_go\") "
+                "entry symbol. Recompile the BOF with a 'go' entry function."
+            )
+            return response
 
         # One broad search resolves BOTH the BOF (exact-name match) and its
         # optional '<bof>.json' schema. The Filename RPC filter cannot be
@@ -294,6 +381,7 @@ class InlineExecuteCommand(CommandBase):
         bof_len = len(file_content.Content)
         arguments = taskData.args.get_arg("bof_arguments") or ""
         arg_types = taskData.args.get_arg("argument_types") or ""
+        coff_entries = taskData.args.get_arg("coff_arguments") or []
 
         auto_fmt = False
         if schema and not arg_types and schema.get("format"):
@@ -304,7 +392,29 @@ class InlineExecuteCommand(CommandBase):
             auto_fmt = True
 
         packed_args = b""
-        if arguments:
+        coff_display = ""
+        if coff_entries:
+            # Forge's forge_bof_* aliases supply typed BOF args here. Fold
+            # them container-side into the exact packed blob that
+            # bof_arguments+argument_types produces (CS bof_pack format via
+            # _bof_pack): each TypedArray entry becomes its zZisb type char +
+            # value. The agent wire schema ([fork_and_run_int, bof_data,
+            # bof_args]) is unchanged. coff_arguments takes precedence over
+            # bof_arguments when both are supplied.
+            try:
+                fmt = ""
+                vals = []
+                for idx, entry in enumerate(coff_entries, start=1):
+                    c, val = _normalize_coff_entry(idx, entry)
+                    fmt += c
+                    vals.append(str(val))
+                packed_args = _bof_pack(fmt, vals)
+            except BOFArgError as e:
+                response.Success = False
+                response.Error = f"CoffArguments error: {e}"
+                return response
+            coff_display = " ".join(f"{c}:{v}" for c, v in zip(fmt, vals))
+        elif arguments:
             split_args = _split_bof_args(arguments)
             if not arg_types:
                 arg_types = "z" * len(split_args)
@@ -345,6 +455,10 @@ class InlineExecuteCommand(CommandBase):
             schema_note += "]"
 
         mode_tag = " [fork-and-run]" if fork else " [inline]"
+
+        if coff_display:
+            # Show what was actually packed from the TypedArray (forge path).
+            arguments = coff_display
 
         if arguments:
             response.DisplayParams = f"-BOF {bof_name} ({bof_len} bytes) -Arguments '{arguments}'{schema_note}{mode_tag}"

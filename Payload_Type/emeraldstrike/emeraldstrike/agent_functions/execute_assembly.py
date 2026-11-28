@@ -2,6 +2,18 @@ from mythic_container.MythicCommandBase import *
 from mythic_container.MythicRPC import *
 
 
+def _file_recency_key(f) -> tuple:
+    """Sort key preferring the most recent upload among exact-name matches.
+
+    FileSearch's AgentFileId is a UUID string (not monotonic), so order by
+    the file's Timestamp first (returned as an ISO string, so stringify to
+    keep comparisons type-safe) and use AgentFileId as the deterministic
+    tiebreak.
+    """
+    return (str(getattr(f, "Timestamp", "") or ""),
+            str(getattr(f, "AgentFileId", "") or ""))
+
+
 class ExecuteAssemblyArguments(TaskArguments):
     def __init__(self, command_line, **kwargs):
         super().__init__(command_line, **kwargs)
@@ -105,6 +117,18 @@ class ExecuteAssemblyCommand(CommandBase):
             TaskID=taskData.Task.ID, Success=True,
         )
 
+        # One broad search + client-side exact-name matching, the pattern
+        # shipped in inline_execute.py v4. The FileSearch Filename RPC filter
+        # can't be trusted for exact matches (bytea column, substring
+        # behavior) and the TaskID filter is ignored server-side, so
+        # TaskID+Filename+MaxResults=1 used to hand back an arbitrary file
+        # (possibly another callback's BOF/screenshot) or nothing.
+        broad = await SendMythicRPCFileSearch(MythicRPCFileSearchMessage(
+            CallbackID=taskData.Callback.ID,
+            LimitByCallback=False,
+            Filename="",
+        ))
+
         if taskData.args.get_parameter_group_name() == "New":
             file_search = await SendMythicRPCFileSearch(MythicRPCFileSearchMessage(
                 TaskID=taskData.Task.ID,
@@ -112,7 +136,7 @@ class ExecuteAssemblyCommand(CommandBase):
             ))
             if not file_search.Success or len(file_search.Files) == 0:
                 response.Success = False
-                response.Error = "Failed to find uploaded assembly file"
+                response.Error = f"Failed to find uploaded assembly file '{taskData.args.get_arg('assembly_file')}' in Mythic"
                 return response
 
             file_id = taskData.args.get_arg("assembly_file")
@@ -121,17 +145,17 @@ class ExecuteAssemblyCommand(CommandBase):
             taskData.args.remove_arg("assembly_file")
         else:
             assembly_name = taskData.args.get_arg("assembly_name")
-            file_search = await SendMythicRPCFileSearch(MythicRPCFileSearchMessage(
-                TaskID=taskData.Task.ID,
-                Filename=assembly_name,
-                LimitByCallback=False,
-                MaxResults=1,
-            ))
-            if not file_search.Success or len(file_search.Files) == 0:
+            if not broad.Success:
+                response.Success = False
+                response.Error = f"Failed to search Mythic files: {broad.Error}"
+                return response
+            exact = [f for f in broad.Files if f.Filename == assembly_name]
+            if not exact:
                 response.Success = False
                 response.Error = f"Failed to find assembly '{assembly_name}' in Mythic"
                 return response
-            file_id = file_search.Files[0].AgentFileId
+            # Prefer the most recent upload among exact-name matches.
+            file_id = max(exact, key=_file_recency_key).AgentFileId
 
         file_content = await SendMythicRPCFileGetContent(MythicRPCFileGetContentMessage(
             AgentFileId=file_id,
