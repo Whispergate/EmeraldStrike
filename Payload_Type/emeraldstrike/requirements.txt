@@ -1,2 +1,4 @@
 mythic_container
 pefile
+jinja2
+pydantic
