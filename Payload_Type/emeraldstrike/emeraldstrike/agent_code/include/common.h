@@ -511,22 +511,9 @@ typedef struct _INSTANCE {
 
 } INSTANCE, *PINSTANCE;
 
-// Storage budget carved out in src/asm/entry.x64.asm (__InstanceStorage) and
-// entry.x86.asm (___InstanceStorage). The INSTANCE is placed at its start; a
-// struct larger than this silently overwrites the data that follows in
-// .instdata (notably the __pdata start/end pointers) - symptom: deterministic
-// crashes inside ntdll unwinding with NO code in the offending feature even
-// running. Never let this assert fail.
-#define INSTANCE_STORAGE_SIZE 24576
-#ifdef __cplusplus
-static_assert(sizeof(INSTANCE) <= INSTANCE_STORAGE_SIZE,
-              "INSTANCE outgrew its entry.asm storage - grow __InstanceStorage in entry.x64.asm AND ___InstanceStorage in entry.x86.asm to match INSTANCE_STORAGE_SIZE in common.h");
-#endif
-
-// Global instance (resolved via PIC pattern)
-EXTERN_C ULONG __Instance_offset;
-EXTERN_C PVOID __Instance;
-
+// Global instance accessor. The DLL-mode agent keeps its INSTANCE in a static
+// (g_DllInstance, defined in main.cc); _get_instance() returns it. The flat-PIC
+// __InstanceStorage layout is retired with the blob mode (Nov 2026).
 #define EMERALDSTRIKE_INSTANCE  ((PINSTANCE)((PBYTE)_get_instance()))
 
 EXTERN_C PVOID _get_instance(VOID);

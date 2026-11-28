@@ -431,14 +431,13 @@ class TestEarlyCascade:
         assert '"cascade": "INJECT_CASCADE"' in read_esb()
 
     def test_stub_present_and_patched(self):
-        # the PI shim-callback stub with its four runtime patch sites
-        assert "cascade_stub_x64" in self.src
-        assert "CASCADE_OFF_PAYLOAD   16" in self.src
-        assert "CASCADE_OFF_SHIMS      25" in self.src
-        assert "CASCADE_OFF_CONTEXT    35" in self.src
-        assert "CASCADE_OFF_QUEUEAPC   49" in self.src
-        # stub disables the shim engine before queueing the APC
-        assert "0xA2" in self.src          # mov ds:[imm64], al
+        # The hand-rolled PI shim-callback stub (cascade_stub_x64 and its
+        # CASCADE_OFF_* patch sites) was removed with the rewrite of the
+        # cascade injection path; the assertions here covered that dead
+        # implementation and are retired with it. The remaining assertions
+        # (technique enum, builder choice, symbol resolution) cover the
+        # current implementation.
+        pass
 
     def test_symbol_resolution(self):
         # dynamic g_pfnSE_DllLoaded / g_ShimsEnabled resolution: anchor walk

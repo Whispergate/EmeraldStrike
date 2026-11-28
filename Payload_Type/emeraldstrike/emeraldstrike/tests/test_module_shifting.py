@@ -106,9 +106,18 @@ class TestModuleStompShiftImpl:
 
     def test_restore_runs_before_both_exit_paths(self):
         main = read("src/main.cc")
-        # restore must precede ExitProcess and gate_ExitThread in agent_main
+        # restore must precede both exit calls INSIDE the exit-command block.
+        # (A global first-occurrence comparison is wrong: the checkin-failure
+        # path also calls ExitProcess, earlier in the file, and legitimately
+        # does not run the shift restore.)
         assert "module_shift_restore(inst);" in main
-        assert main.index("module_shift_restore(inst);") < main.index("inst->Win32.ExitProcess(0);")
+        i = main.index("if (inst->ExitFunc == 1) {")
+        block = main[i:i + 900]
+        assert "module_shift_restore(inst);" in block, "shift restore missing from ExitProcess path"
+        assert block.index("module_shift_restore(inst);") < block.index("inst->Win32.ExitProcess(0);")
+        # gate_ExitThread path: restore must also precede it
+        j = block.index("gate_ExitThread(inst, 0);")
+        assert block[:j].count("module_shift_restore(inst);") >= 2, "shift restore missing from ExitThread path"
 
     def test_shift_gates(self):
         assert "#ifdef INCLUDE_EVASION_MODULE_SHIFT" in self.src

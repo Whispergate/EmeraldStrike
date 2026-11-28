@@ -189,8 +189,10 @@ def test_builder_has_guardrail_parameters():
 
 
 def test_builder_stamps_guardrail_defines():
-    content = (AGENT_FUNCS / "builder.py").read_text()
-    assert "INCLUDE_GUARDRAIL" in content, "builder.py does not stamp INCLUDE_GUARDRAIL defines"
+    """Guardrail defines moved to the shared renderer (esbuild.py). The Mythic
+    builder and the standalone CLI both emit them from there."""
+    esb = (ROOT / "agent_code" / "esbuild.py").read_text()
+    assert "INCLUDE_GUARDRAIL" in esb, "esbuild.py does not emit INCLUDE_GUARDRAIL defines"
 
 
 def test_pre_sleep_in_config_blob():
