@@ -10,6 +10,7 @@ class LinkArguments(TaskArguments):
                 name="connection_info",
                 cli_name="NewConnection",
                 type=ParameterType.ConnectionInfo,
+                parameter_group_info=[ParameterGroupInfo(required=True)],
             )
         ]
 

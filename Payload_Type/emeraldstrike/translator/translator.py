@@ -129,6 +129,115 @@ def _pack_b64_bytes(val):
     return struct.pack(">I", len(raw)) + raw
 
 
+# ── P2P delegate protocol (P1b) ──
+# TLV_TYPE_DELEGATES(0x1B) payloads (all multi-byte ints / lengths BE u32):
+#   agent → Mythic (piggybacked on get_tasking): [len32 + blob]... where blob =
+#     LINK_ADD   (0x05): action(1) | c2_type(1) | link_id(4) | len32+peer_uuid | len32+checkin_blob
+#     LINK_MSG   (0x06): action(1) | [len32+uuid | len32+msg_blob]...
+#     LINK_REMOVE(0x07): action(1) | link_id(4) | len32+peer_uuid
+#   Mythic → agent (tasking reply): LINK_MSG(0x06) + [len32+uuid | len32+base64-msg]...
+# Each delegates JSON entry handed to Mythic is {"uuid", "message", "c2_profile"}.
+# Mythic auto-creates the peer callback + edge from the delegates list — NO
+# explicit edges field is emitted (blueprint smb-p2p-delegate-flow.md).
+LINK_ADD    = 0x05
+LINK_MSG    = 0x06
+LINK_REMOVE = 0x07
+
+_C2_PROFILE_NAMES = {0x00: "smb", 0x01: "tcp"}
+
+
+def _parse_delegates_payload(raw):
+    """Parse a TLV_TYPE_DELEGATES payload from the agent into Mythic
+    delegates JSON entries ({'uuid', 'message', 'c2_profile'})."""
+    delegates = []
+    pos = 0
+    while pos + 4 <= len(raw):
+        blob_len = struct.unpack(">I", raw[pos:pos+4])[0]
+        pos += 4
+        if pos + blob_len > len(raw):
+            break
+        blob = raw[pos:pos+blob_len]
+        pos += blob_len
+        if not blob:
+            continue
+        action = blob[0]
+        if action == LINK_ADD:
+            # action | c2_type(1) | link_id(4) | len32+peer_uuid | len32+checkin_blob
+            if len(blob) < 11:
+                continue
+            c2_type = blob[1]
+            u_off = 6
+            uuid_len = struct.unpack(">I", blob[u_off:u_off+4])[0]
+            u_off += 4
+            if u_off + uuid_len + 4 > len(blob):
+                continue
+            agent_uuid = blob[u_off:u_off+uuid_len].decode("utf-8", errors="replace")
+            u_off += uuid_len
+            msg_len = struct.unpack(">I", blob[u_off:u_off+4])[0]
+            u_off += 4
+            if u_off + msg_len > len(blob):
+                continue
+            msg_data = blob[u_off:u_off+msg_len]
+            delegates.append({
+                "c2_profile": _C2_PROFILE_NAMES.get(c2_type, "smb"),
+                "message": msg_data.decode("utf-8", errors="replace"),
+                "uuid": agent_uuid,
+            })
+        elif action == LINK_MSG:
+            # action | [len32+uuid | len32+msg_blob]...
+            p = 1
+            while p + 4 <= len(blob):
+                uuid_len = struct.unpack(">I", blob[p:p+4])[0]
+                p += 4
+                if p + uuid_len + 4 > len(blob):
+                    break
+                agent_uuid = blob[p:p+uuid_len].decode("utf-8", errors="replace")
+                p += uuid_len
+                msg_len = struct.unpack(">I", blob[p:p+4])[0]
+                p += 4
+                if p + msg_len > len(blob):
+                    break
+                msg_data = blob[p:p+msg_len]
+                p += msg_len
+                delegates.append({
+                    "c2_profile": "smb",
+                    "message": msg_data.decode("utf-8", errors="replace"),
+                    "uuid": agent_uuid,
+                })
+        elif action == LINK_REMOVE:
+            # action | link_id(4) | len32+peer_uuid
+            if len(blob) < 9:
+                continue
+            uuid_len = struct.unpack(">I", blob[5:9])[0]
+            if 9 + uuid_len > len(blob):
+                continue
+            agent_uuid = blob[9:9+uuid_len].decode("utf-8", errors="replace")
+            delegates.append({
+                "c2_profile": "smb",
+                "message": "",
+                "uuid": agent_uuid,
+                "mythic_uuid": agent_uuid,
+            })
+    return delegates
+
+
+def _pack_delegates_payload(delegates):
+    """Pack Mythic tasking delegates into a TLV_TYPE_DELEGATES payload:
+    LINK_MSG(0x06) + [len32+uuid | len32+base64-msg]... (frozen wire: the
+    agent's relay parses exactly this — one action byte, then uuid/msg pairs)."""
+    if not delegates:
+        return b""
+    out = struct.pack("B", LINK_MSG)
+    for d in delegates:
+        agent_uuid = str(d.get("uuid", ""))
+        message = d.get("message", "")
+        if isinstance(message, str):
+            message = message.encode("utf-8")
+        out += _pack_string(agent_uuid)
+        out += struct.pack(">I", len(message)) + message
+    return out
+
+
 # Parameter schemas: ordered list of (param_name, pack_type)
 # "int32" = 4-byte big-endian int, "string" = length-prefixed UTF-8, "b64" = base64-decoded length-prefixed bytes
 _CMD_SCHEMAS = {
@@ -194,6 +303,10 @@ _CMD_SCHEMAS = {
     "socks":             [("action", "string")],
     "rportfwd":          [("action", "string"), ("bind_port", "int32")],
 }
+# P1b B3: explicit wire schema for shinject (pid -> shellcode_data -> technique;
+# technique "" = build default apc). Appended OUTSIDE the dict literal so this is
+# the single line B3 owns in this file.
+_CMD_SCHEMAS["shinject"] = [("pid", "int32"), ("shellcode_data", "b64"), ("technique", "string")]
 
 
 def _pack_socks_entries(socks_list):
@@ -387,6 +500,15 @@ class EmeraldStrikeTranslator(TranslationContainer):
                     if rpfwd_payload:
                         buf += _pack_tlv(TLV_TYPE_RPFWD, rpfwd_payload)
 
+                # P2P: tasking destined for linked peers rides as a
+                # TLV_DELEGATES payload (LINK_MSG + uuid/msg pairs) appended
+                # after the task TLVs. v1 silently dropped delegates — P1b fix.
+                delegates_list = msg.get("delegates")
+                if delegates_list:
+                    delegates_payload = _pack_delegates_payload(delegates_list)
+                    if delegates_payload:
+                        buf += _pack_tlv(TLV_TYPE_DELEGATES, delegates_payload)
+
             elif action == "checkin":
                 if "id" in msg:
                     buf += _pack_tlv(TLV_TYPE_TASKID, msg["id"])
@@ -486,6 +608,14 @@ class EmeraldStrikeTranslator(TranslationContainer):
                 rpfwd_entries = _unpack_rpfwd_entries(tlvs[TLV_TYPE_RPFWD])
                 if rpfwd_entries:
                     msg["rpfwd"] = rpfwd_entries
+
+            # P2P: LINK_ADD/LINK_MSG/LINK_REMOVE blobs piggybacked on this
+            # get_tasking/post_response as TLV_DELEGATES → Mythic delegates JSON.
+            # Mythic auto-creates the peer callback + edge (no edges field).
+            if TLV_TYPE_DELEGATES in tlvs:
+                delegates_entries = _parse_delegates_payload(tlvs[TLV_TYPE_DELEGATES])
+                if delegates_entries:
+                    msg["delegates"] = delegates_entries
 
             if TLV_TYPE_TASKID in tlvs:
                 msg["id"] = tlvs[TLV_TYPE_TASKID].decode("utf-8")

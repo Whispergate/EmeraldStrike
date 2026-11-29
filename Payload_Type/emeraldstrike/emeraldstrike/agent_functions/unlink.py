@@ -11,6 +11,7 @@ class UnlinkArguments(TaskArguments):
                 cli_name="Callback",
                 display_name="Callback to Unlink",
                 type=ParameterType.LinkInfo,
+                parameter_group_info=[ParameterGroupInfo(required=True)],
             )
         ]
 

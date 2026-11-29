@@ -43,6 +43,14 @@ TLV_TYPE_OUTPUT   = 0x06
 TLV_TYPE_ERROR    = 0x07
 TLV_TYPE_FILEID   = 0x08
 TLV_TYPE_FILEDATA = 0x09
+TLV_TYPE_HOST     = 0x10   # peer checkin TLVs (LINK_ADD gate flow)
+TLV_TYPE_USER     = 0x11
+
+# P2P delegate protocol (P1b — must match translator.py / agent tlv.h)
+TLV_TYPE_DELEGATES = 0x1B
+LINK_ADD    = 0x05
+LINK_MSG    = 0x06
+LINK_REMOVE = 0x07
 
 # ── Default test values ──
 
@@ -138,17 +146,171 @@ class MockMythicState:
         self.responses = []
         self.exchange_log = []
         self.lock = threading.RLock()
+        # P2P (P1b): peer callbacks registered via LINK_ADD delegate blobs.
+        # uuid -> {"checkin": {...}, "queue": [task dicts], "c2_profile": str}
+        self.peer_callbacks = {}
+        self.peer_responses = []
 
-    def queue_task(self, command, params=None):
-        """Queue a task for the agent to pick up."""
+    def queue_task(self, command, params=None, callback_uuid=None):
+        """Queue a task for the agent to pick up.
+
+        callback_uuid=None -> the parent (HTTP) callback's queue (default).
+        A peer callback uuid -> that peer's queue; the task is relayed back
+        through the PARENT's next get_tasking as a TLV_DELEGATES LINK_MSG
+        payload (the P1b P2P gate flow)."""
         import uuid as uuid_mod
         task_uuid = str(uuid_mod.uuid4())
-        self.task_queue.append({
+        task = {
             "command": command,
             "id": task_uuid,
             "parameters": params or {},
-        })
+        }
+        with self.lock:
+            if callback_uuid is not None and callback_uuid in self.peer_callbacks:
+                self.peer_callbacks[callback_uuid]["queue"].append(task)
+                self._log("PEER_QUEUE", f"{callback_uuid}: {command} -> {task_uuid}")
+            else:
+                self.task_queue.append(task)
         return task_uuid
+
+    def _parse_peer_message(self, msg_blob):
+        """Parse a Mythic-format peer message: base64(uuid[36] + encrypt(TLV))."""
+        try:
+            decoded = base64.b64decode(msg_blob)
+        except Exception as e:
+            return None, f"peer msg base64 decode failed: {e}"
+        if len(decoded) < 37:
+            return None, "peer msg too short for UUID prefix"
+        peer_uuid = decoded[:36].decode("utf-8", errors="replace")
+        encrypted = decoded[36:]
+        try:
+            tlv_data = self.decrypt(encrypted) if HAS_CRYPTO else encrypted
+        except ValueError as e:
+            return None, f"peer msg decrypt failed: {e}"
+        return unpack_tlvs(tlv_data), peer_uuid
+
+    def _handle_delegates(self, raw):
+        """Process a TLV_TYPE_DELEGATES payload from the parent agent:
+        [len32 + blob]... where blob = LINK_ADD / LINK_MSG / LINK_REMOVE
+        (wire-contract.md §2.5, mirrors translator._parse_delegates_payload)."""
+        pos = 0
+        while pos + 4 <= len(raw):
+            blob_len = struct.unpack(">I", raw[pos:pos+4])[0]
+            pos += 4
+            if pos + blob_len > len(raw):
+                break
+            blob = raw[pos:pos+blob_len]
+            pos += blob_len
+            if not blob:
+                continue
+            action = blob[0]
+            if action == LINK_ADD:
+                # action | c2_type(1) | link_id(4) | len32 peer_uuid | len32 checkin_blob
+                if len(blob) < 11:
+                    continue
+                c2_type = blob[1]
+                u_off = 6
+                uuid_len = struct.unpack(">I", blob[u_off:u_off+4])[0]
+                u_off += 4
+                if u_off + uuid_len + 4 > len(blob):
+                    continue
+                peer_uuid = blob[u_off:u_off+uuid_len].decode("utf-8", errors="replace")
+                u_off += uuid_len
+                msg_len = struct.unpack(">I", blob[u_off:u_off+4])[0]
+                u_off += 4
+                if u_off + msg_len > len(blob):
+                    continue
+                checkin_blob = blob[u_off:u_off+msg_len]
+                # Decrypt the peer's checkin blob with the SAME aes key
+                # (link session key == client agent's payload AES key).
+                checkin_tlvs, err = self._parse_peer_message(checkin_blob)
+                if checkin_tlvs is None:
+                    self._log("LINK_ADD", f"peer {peer_uuid}: {err}")
+                    continue
+                checkin_info = {"uuid": peer_uuid}
+                if TLV_TYPE_UUID in checkin_tlvs:
+                    checkin_info["uuid"] = checkin_tlvs[TLV_TYPE_UUID].decode("utf-8", errors="replace")
+                if TLV_TYPE_HOST in checkin_tlvs:
+                    checkin_info["host"] = checkin_tlvs[TLV_TYPE_HOST].decode("utf-8", errors="replace")
+                if TLV_TYPE_USER in checkin_tlvs:
+                    checkin_info["user"] = checkin_tlvs[TLV_TYPE_USER].decode("utf-8", errors="replace")
+                with self.lock:
+                    self.peer_callbacks[peer_uuid] = {
+                        "checkin": checkin_info,
+                        "queue": [],
+                        "c2_profile": "smb" if c2_type == 0 else "tcp",
+                    }
+                self._log("LINK_ADD", f"registered peer callback {peer_uuid}: {json.dumps(checkin_info)}")
+            elif action == LINK_MSG:
+                # action | [len32+uuid | len32+msg_blob]... — peer responses
+                # relayed back through the parent. Decrypt + record them.
+                p = 1
+                while p + 4 <= len(blob):
+                    uuid_len = struct.unpack(">I", blob[p:p+4])[0]
+                    p += 4
+                    if p + uuid_len + 4 > len(blob):
+                        break
+                    agent_uuid = blob[p:p+uuid_len].decode("utf-8", errors="replace")
+                    p += uuid_len
+                    msg_len = struct.unpack(">I", blob[p:p+4])[0]
+                    p += 4
+                    if p + msg_len > len(blob):
+                        break
+                    msg_blob = blob[p:p+msg_len]
+                    p += msg_len
+                    resp_tlvs, err = self._parse_peer_message(msg_blob)
+                    if resp_tlvs is None:
+                        self._log("LINK_MSG", f"peer {agent_uuid}: {err}")
+                        continue
+                    resp = {"peer_uuid": agent_uuid, "peer": True}
+                    if TLV_TYPE_TASKID in resp_tlvs:
+                        resp["task_id"] = resp_tlvs[TLV_TYPE_TASKID].decode("utf-8")
+                    if TLV_TYPE_OUTPUT in resp_tlvs:
+                        resp["user_output"] = resp_tlvs[TLV_TYPE_OUTPUT].decode("utf-8", errors="replace")
+                    if TLV_TYPE_ERROR in resp_tlvs:
+                        resp["user_output"] = resp_tlvs[TLV_TYPE_ERROR].decode("utf-8", errors="replace")
+                        resp["status"] = "error"
+                    with self.lock:
+                        self.peer_responses.append(resp)
+                        self.responses.append(resp)
+                    self._log("LINK_MSG", f"peer {agent_uuid} response: {json.dumps(resp)}")
+            elif action == LINK_REMOVE:
+                if len(blob) < 9:
+                    continue
+                uuid_len = struct.unpack(">I", blob[5:9])[0]
+                if 9 + uuid_len > len(blob):
+                    continue
+                peer_uuid = blob[9:9+uuid_len].decode("utf-8", errors="replace")
+                with self.lock:
+                    self.peer_callbacks.pop(peer_uuid, None)
+                self._log("LINK_REMOVE", f"removed peer callback {peer_uuid}")
+
+    def _build_delegate_tasking(self):
+        """Relay queued peer tasks back through the PARENT's get_tasking as a
+        TLV_TYPE_DELEGATES payload: LINK_MSG(0x06) + [len32+uuid |
+        len32+base64-msg]... Each msg is the Mythic-format message for the
+        peer: base64(peer_uuid[36] + encrypt(task TLVs)) — the parent agent
+        prepends the relay magic, encrypts under the session key and writes it
+        to the pipe; the peer strips magic, decodes, strips the uuid prefix
+        and decrypts (agent main.cc relay / es_smb_process_tasking)."""
+        pairs = b""
+        with self.lock:
+            for peer_uuid, cb in self.peer_callbacks.items():
+                while cb["queue"]:
+                    task = cb["queue"].pop(0)
+                    tasking_tlv = pack_tlv(TLV_TYPE_COMMAND, task["command"])
+                    tasking_tlv += pack_tlv(TLV_TYPE_TASKID, task["id"])
+                    tasking_tlv += pack_tlv(TLV_TYPE_DATA, _pack_params(task["command"], task.get("parameters") or {}))
+                    encrypted = self.encrypt(tasking_tlv)
+                    msg = base64.b64encode(
+                        peer_uuid.encode("utf-8")[:36] + encrypted
+                    ).decode("utf-8")
+                    pairs += _pack_string(peer_uuid)
+                    pairs += _pack_string(msg)
+                    self._log("RELAY", f"queueing delegate task {task['command']} for peer {peer_uuid}")
+        if not pairs:
+            return b""
+        return struct.pack(">B", LINK_MSG) + pairs
 
     def encrypt(self, plaintext):
         """AES256-CBC encrypt with HMAC, matching agent format."""
@@ -265,6 +427,12 @@ class MockMythicState:
         """Return queued tasks as TLV."""
         self._log("GET_TASKING", "agent requesting tasks")
 
+        # P2P (P1b): LINK_ADD/LINK_MSG/LINK_REMOVE blobs piggybacked on this
+        # get_tasking. LINK_ADD registers a SECOND (peer) callback keyed by
+        # the peer uuid; LINK_MSG entries are peer responses relayed back.
+        if TLV_TYPE_DELEGATES in tlvs:
+            self._handle_delegates(tlvs[TLV_TYPE_DELEGATES])
+
         if TLV_TYPE_DATA in tlvs:
             try:
                 piggybacked = json.loads(tlvs[TLV_TYPE_DATA])
@@ -290,6 +458,14 @@ class MockMythicState:
             response += pack_tlv(TLV_TYPE_COMMAND, task["command"])
             response += pack_tlv(TLV_TYPE_TASKID, task["id"])
             response += pack_tlv(TLV_TYPE_DATA, _pack_params(task["command"], task.get("parameters") or {}))
+
+        # P2P (P1b): tasks queued for linked peer callbacks relay back
+        # through THIS (parent) get_tasking as TLV_DELEGATES (LINK_MSG).
+        # NO explicit edges data — Mythic auto-creates the edge from the
+        # delegates JSON (blueprint smb-p2p-delegate-flow.md).
+        delegate_payload = self._build_delegate_tasking()
+        if delegate_payload:
+            response += pack_tlv(TLV_TYPE_DELEGATES, delegate_payload)
         return response
 
     def _handle_post_response(self, tlvs):
@@ -384,11 +560,25 @@ class MockMythicHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/status":
-            status = {
-                "checked_in": self.server_state.checked_in,
-                "responses_count": len(self.server_state.responses),
-                "task_queue_count": len(self.server_state.task_queue),
-            }
+            state = self.server_state
+            with state.lock:
+                status = {
+                    "checked_in": state.checked_in,
+                    "responses_count": len(state.responses),
+                    "task_queue_count": len(state.task_queue),
+                    # P2P (P1b): peer callbacks registered via LINK_ADD
+                    "peer_callbacks_count": len(state.peer_callbacks),
+                    "peer_callbacks": [
+                        {
+                            "uuid": u,
+                            "c2_profile": cb.get("c2_profile"),
+                            "checkin": cb.get("checkin"),
+                            "queued_tasks": len(cb.get("queue", [])),
+                        }
+                        for u, cb in state.peer_callbacks.items()
+                    ],
+                    "peer_responses_count": len(state.peer_responses),
+                }
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -397,17 +587,25 @@ class MockMythicHandler(BaseHTTPRequestHandler):
 
         if self.path.startswith("/queue/"):
             cmd = self.path.split("/queue/")[1].split("?")[0]
-            params_str = self.path.split("?params=")[1] if "?params=" in self.path else "{}"
+            params_str = self.path.split("?params=")[1].split("&")[0] if "?params=" in self.path else "{}"
+            # P2P (P1b): ?callback=<peer uuid> queues the task for that peer
+            # callback's relay queue instead of the parent's task queue.
+            callback_uuid = None
+            if "?callback=" in self.path or "&callback=" in self.path:
+                cb_part = self.path.split("callback=")[1].split("&")[0]
+                from urllib.parse import unquote as _uq
+                callback_uuid = _uq(cb_part)
             try:
                 from urllib.parse import unquote
                 params = json.loads(unquote(params_str))
             except Exception:
                 params = {}
-            task_uuid = self.server_state.queue_task(cmd, params)
+            task_uuid = self.server_state.queue_task(cmd, params, callback_uuid=callback_uuid)
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"task_id": task_uuid}).encode())
+            target = callback_uuid or "parent"
+            self.wfile.write(json.dumps({"task_id": task_uuid, "callback": target}).encode())
             return
 
         self.send_response(404)
