@@ -48,3 +48,6 @@ VOID cmd_unlink(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #ifdef INCLUDE_CMD_SHINJECT
 VOID cmd_shinject(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+#ifdef INCLUDE_CMD_MIGRATE
+VOID cmd_migrate(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif

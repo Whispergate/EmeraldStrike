@@ -502,6 +502,7 @@ extern "C" void rdi_main(unsigned char* base) {
         return;   /* cannot map without these; silent bail */
 
 
+
     RDI_FN_RTLADDFUNCTIONTABLE pRtlAddFunctionTable = 0;
     {
         xstr(n_raft, "RtlAddFunctionTable");

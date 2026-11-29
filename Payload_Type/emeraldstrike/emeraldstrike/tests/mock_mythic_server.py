@@ -98,6 +98,7 @@ MOCK_CMD_SCHEMAS = {
     "ps": [],
     "link": [("host", "string"), ("pipename", "string")],
     "unlink": [("pipename", "string")],
+    "migrate": [("pid", "int32")],
 }
 
 

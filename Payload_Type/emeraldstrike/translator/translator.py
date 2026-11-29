@@ -309,6 +309,13 @@ _CMD_SCHEMAS = {
 _CMD_SCHEMAS["shinject"] = [("pid", "int32"), ("shellcode_data", "b64"), ("technique", "string")]
 
 
+# P2 W3: explicit wire schema for migrate (pid only; the shellcode blob is
+# composed agent-side from the agent's own mapped image, inst->Base). Appended
+# OUTSIDE the dict literal, mirroring the shinject line above (the single line
+# W3 owns in this file).
+_CMD_SCHEMAS["migrate"] = [("pid", "int32")]
+
+
 def _pack_socks_entries(socks_list):
     """Pack a list of Mythic SOCKS entries into binary TLV_SOCKS payload.
     Each entry: {server_id: int, data: base64_str, exit: bool}

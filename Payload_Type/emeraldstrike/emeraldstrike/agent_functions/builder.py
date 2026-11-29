@@ -508,6 +508,38 @@ class EmeraldStrike(PayloadType):
                            + (f", sleepmask COFF {len(mask_coff_bytes)} bytes" if is_udrl and mask_coff_bytes else ""),
                 StepSuccess=True,
             ))
+            # ── P2 W3 migrate: embed the RDI bootstrap before the DLL build ──
+            # cmd_migrate.cc includes es_bootstrap.h (ES_BOOTSTRAP_BYTES +
+            # ES_BOOTSTRAP_SIZE) so the DLL can re-compose
+            # [bootstrap][descriptor][XOR image] for a target process. The
+            # bootstrap is built FIRST (make rdi-x64 -> bin/es_rdi.x64.bin),
+            # rendered through the shared renderer, and written into
+            # include/ BEFORE `make dll-x64` compiles the agent. Only when
+            # migrate is in the selected command set (the header is dead
+            # weight otherwise). x64 only: the rdi entry is win64 nasm.
+            if "migrate" in selected_cmds:
+                if arch != "x64":
+                    raise Exception(
+                        "migrate requires the x64 architecture "
+                        "(the RDI stage-0 bootstrap is win64 nasm)"
+                    )
+                migrate_bootstrap = await self._build_rdi_bootstrap(arch, dst_path)
+                if migrate_bootstrap is None:
+                    raise Exception("RDI bootstrap build failed (migrate needs es_bootstrap.h)")
+                es_bootstrap_h = os.path.join(dst_path, "include", "es_bootstrap.h")
+                with open(es_bootstrap_h, "w") as f:
+                    f.write(esbuild.render_bootstrap_header(migrate_bootstrap))
+                logger.info(
+                    f"es_bootstrap.h rendered: {len(migrate_bootstrap)} bootstrap bytes "
+                    f"-> {os.path.relpath(es_bootstrap_h, dst_path)}"
+                )
+                await SendMythicRPCPayloadUpdatebuildStep(MythicRPCPayloadUpdateBuildStepMessage(
+                    PayloadUUID=self.uuid,
+                    StepName="Configuring",
+                    StepStdout=f"es_bootstrap.h rendered for migrate: {len(migrate_bootstrap)} bootstrap bytes",
+                    StepSuccess=True,
+                ))
+
             # Both loader types compile the agent as a DLL: reflective embeds
             # it XOR-encrypted behind the RDI stage-0 bootstrap; udrl-vs links
             # it after the kit loader.
