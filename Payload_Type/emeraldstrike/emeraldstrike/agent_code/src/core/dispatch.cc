@@ -12,7 +12,7 @@
 #include "commands.h"
 #include "common.h"
 
-#define MAX_COMMANDS 16
+#define MAX_COMMANDS 64   // v1 lesson: a silent cap drops registrations past it
 
 typedef VOID (*COMMAND_HANDLER)(PINSTANCE inst, PPARSER args, PPACKAGE response);
 
@@ -64,6 +64,15 @@ VOID register_commands(PINSTANCE inst) {
 #endif
 #ifdef INCLUDE_CMD_PS
     _register(XSTR("ps"), cmd_ps);
+#endif
+#ifdef INCLUDE_CMD_LINK
+    _register(XSTR("link"), cmd_link);
+#endif
+#ifdef INCLUDE_CMD_UNLINK
+    _register(XSTR("unlink"), cmd_unlink);
+#endif
+#ifdef INCLUDE_CMD_SHINJECT
+    _register(XSTR("shinject"), cmd_shinject);
 #endif
 }
 

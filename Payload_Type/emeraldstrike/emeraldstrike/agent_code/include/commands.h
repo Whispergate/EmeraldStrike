@@ -39,3 +39,12 @@ VOID cmd_getuid(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #ifdef INCLUDE_CMD_PS
 VOID cmd_ps(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+#ifdef INCLUDE_CMD_LINK
+VOID cmd_link(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_UNLINK
+VOID cmd_unlink(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_SHINJECT
+VOID cmd_shinject(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
