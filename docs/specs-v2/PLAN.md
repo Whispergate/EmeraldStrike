@@ -1,6 +1,8 @@
 # EmeraldStrike v2 — From-Scratch RDLL/UDRL-Native Implant
 
-Status: DRAFT — recon in flight (UDRL/sleepmask, BOF/BOF-PE, Xenon, Apollo).
+Status: RECON COMPLETE — all four reference notes landed under
+docs/specs-v2/reference-notes/ (1240 lines). Plan finalizes on the user's
+four scoping answers (bottom).
 Branch: rdll-rearchitecture (v1 history preserved beneath).
 User mandate: rebuild the implant from scratch; RDLL and UDRL support as
 first-class design constraints; BOF + BOF-PE + execute_assembly; Mythic
@@ -134,3 +136,38 @@ P5  T1 suite v2 + v4 container (pinned mythic_container, semver,
   BOF-PE args — CS-ecosystem BOFs and Forge/Armory BOFs then execute
   unmodified. v1 payloads are not wire-compatible (new implant, new
   contract — acceptable).
+- **Normal-DLL architecture** (Xenon-validated): RDLL is a packaging
+  step, never a code constraint. Runtime state behind one config/instance
+  pointer; raw config blob lives in .data and is zeroed after first
+  parse; globals are legitimate.
+- **UDRL-kit artifact shape** (CS contract): `loader_shellcode ||
+  beacon_PE` with StRipStart/End markers; loader passes USER_DATA
+  (version, SYSCALL_API, custom[32] → requires the agent to expose
+  BeaconGetCustomUserData, RTL_API, 6-region ALLOCATED_MEMORY).
+  DllMain reasons 0x0D / ATTACH / 0x04 as v1 had. Reconcile
+  COBALT_STRIKE_VERSION encoding (refs say 0x041200; v1 stamped
+  0x041300) against the kit's actual checks when implementing.
+- **Idle path must be hookable**: the agent sleeps via alertable
+  SleepEx (Xenon pattern) so kit sleepmasks/UDRLs can hook or mask it;
+  the in-agent Ekko mask remains a build-time option, complementary to
+  kit-side sleepmask-via-COFF (`sleep_mask(PBEACON_INFO, PFUNCTION_CALL)`
+  entry contract).
+- **BOF-PE support rides inline_execute**: one command, magic-dispatched —
+  COFF machine magic routes to the classic COFF loader, `MZ` routes to the
+  BOF-PE loader (beacon.dll IAT interception over the 33-function surface,
+  `.discard` sections skipped, RtlAddFunctionTable + LdrpInvertedFunctionTables
+  for exceptions, BEACON_INIT CRT bootstrap, same big-endian zsZi args).
+- **execute_assembly stays inline CLR + optional fork_and_run** (the v1
+  T2-verified facts in skill references clr-hosting.md and
+  fork-and-run-architecture.md: Load_3/EntryPoint/Invoke_3 slots,
+  EsAttach console-reattach bootstrap, flush shim). Apollo's donut
+  spawn-IPC and Xenon's Crystal-Palace subtask chain are rejected as
+  heavy dependencies; Apollo's tasking-time technique selection
+  (set/get injection technique) is adopted as an override on top of the
+  build-time default.
+- **Injection techniques** (from Apollo + BOF-PE lessons): apc (Early
+  Bird, CFG-safe) default; crt/section/custom options; technique
+  override at tasking time.
+- **v4 Python**: pinned mythic_container v4, semver, agent_type,
+  build_metadata in BuildResponse (Xenon omits it — flagged UNKNOWN
+  there; we include it per the v4 migration reference).
