@@ -23,6 +23,8 @@
 #define TLV_TYPE_DOMAIN        0x15
 #define TLV_TYPE_INTEGRITY     0x16   // 4-byte BE
 #define TLV_TYPE_EXT_IP        0x17
+#define TLV_TYPE_PROCNAME      0x18   // checkin process name
+#define TLV_TYPE_OS_INFO       0x19   // checkin os (absent -> translator hardcodes "Windows")
 #define TLV_TYPE_DELEGATES     0x1B   // P2P (LINK_ADD/MSG/REMOVE piggyback)
 
 // Delegate action bytes (SMB P2P) — v1 translator silently dropped

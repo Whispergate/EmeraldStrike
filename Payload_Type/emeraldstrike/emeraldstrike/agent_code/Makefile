@@ -42,7 +42,7 @@ all: dll-x64
 
 dll-x64: $(OBJS)
 	@ echo "compiling emeraldstrike x64 DLL"
-	@ $(CCX64) $(OBJS) -o bin/$(NAME).x64.dll -shared $(CFLAGS) $(INC) \
+	@ $(CCX64) bin/obj/*.obj -o bin/$(NAME).x64.dll -shared $(CFLAGS) $(INC) \
 	  -Wl,-s,--enable-stdcall-fixup,-e,DllMain,--exclude-all-symbols,-Map=bin/$(NAME).x64.map
 	@ strip --strip-all --remove-section=.comment --remove-section=.note.GNU-stack bin/$(NAME).x64.dll
 

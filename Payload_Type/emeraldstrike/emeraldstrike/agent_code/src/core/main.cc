@@ -925,7 +925,7 @@ VOID agent_main(PINSTANCE inst) {
 
             BYTE* resp = NULL;
             DWORD resp_len = 0;
-            if (send_mythic_msg(inst, checkin_msg, checkin_len, &resp, resp_len) && resp && resp_len > 0) {
+            if (send_mythic_msg(inst, checkin_msg, checkin_len, &resp, &resp_len) && resp && resp_len > 0) {
                 // Checkin reply: TASKID carries the assigned callback UUID.
                 DWORD new_id_len = 0;
                 BYTE* new_id = tlv_find(resp, resp_len, TLV_TYPE_TASKID, &new_id_len);
