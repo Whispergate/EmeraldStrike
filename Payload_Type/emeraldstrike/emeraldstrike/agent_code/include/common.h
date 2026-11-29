@@ -511,6 +511,10 @@ typedef struct _INSTANCE {
 
 } INSTANCE, *PINSTANCE;
 
+// v2 global singleton — defined in src/core/main.cc. Declared here so every
+// TU can reach it (EMERALDSTRIKE_INSTANCE resolves to &g_Instance).
+EXTERN_C INSTANCE g_Instance;
+
 // Global instance accessor. v2 is a normal DLL: the singleton INSTANCE
 // lives in .data (g_Instance, defined in core/main.cc). The flat-PIC
 // __InstanceStorage layout died with the blob mode.
