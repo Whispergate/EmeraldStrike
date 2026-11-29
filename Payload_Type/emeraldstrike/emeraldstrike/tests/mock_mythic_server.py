@@ -55,20 +55,69 @@ CALLBACK_UUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
 
 def pack_tlv(tlv_type, data):
-    """Pack a single TLV: type (1B) + length (2B BE) + data."""
+    """Pack a single TLV: [type:1][len:4 BE][data] (frozen wire contract,
+    translator.py _pack_tlv struct.pack('>BI'))."""
     if isinstance(data, str):
         data = data.encode("utf-8")
-    return struct.pack(">BH", tlv_type, len(data)) + data
+    return struct.pack(">BI", tlv_type, len(data)) + data
+
+
+def _pack_string(val):
+    data = str(val).encode("utf-8") if not isinstance(val, bytes) else val
+    return struct.pack(">I", len(data)) + data
+
+
+def _pack_int32(val):
+    return struct.pack(">I", int(val))
+
+
+def _pack_b64_bytes(val):
+    raw = base64.b64decode(val)
+    return struct.pack(">I", len(raw)) + raw
+
+
+# P1a core command schemas (mirror of translator _CMD_SCHEMAS, subset)
+MOCK_CMD_SCHEMAS = {
+    "shell": [("command", "string")],
+    "ls": [("path", "string")],
+    "cd": [("path", "string")],
+    "cat": [("path", "string")],
+    "upload": [("remote_path", "string"), ("file_data", "b64")],
+    "download": [("path", "string")],
+    "sleep": [("interval", "int32"), ("jitter", "int32")],
+    "exit": [("method_int", "int32")],
+    "getuid": [],
+    "ps": [],
+}
+
+
+def _pack_params(command, params):
+    """Mirror of translator._pack_params (frozen wire contract)."""
+    schema = MOCK_CMD_SCHEMAS.get(command)
+    if not schema or not isinstance(params, dict):
+        return b""
+    out = b""
+    for name, ptype in schema:
+        val = params.get(name)
+        if val is None:
+            out += _pack_int32(0) if ptype == "int32" else _pack_string("")
+        elif ptype == "int32":
+            out += _pack_int32(val)
+        elif ptype == "b64":
+            out += _pack_b64_bytes(val)
+        else:
+            out += _pack_string(val)
+    return out
 
 
 def unpack_tlvs(buf):
-    """Unpack a buffer into {type: data} dict."""
+    """Unpack a buffer into {type: data} dict ([type:1][len:4 BE][data])."""
     tlvs = {}
     pos = 0
-    while pos + 3 <= len(buf):
+    while pos + 5 <= len(buf):
         tlv_type = buf[pos]
-        length = struct.unpack(">H", buf[pos+1:pos+3])[0]
-        pos += 3
+        length = struct.unpack(">I", buf[pos+1:pos+5])[0]
+        pos += 5
         if pos + length > len(buf):
             break
         tlvs[tlv_type] = buf[pos:pos+length]
@@ -170,9 +219,7 @@ class MockMythicState:
         tlvs = unpack_tlvs(tlv_data)
         self._log("RECV", f"TLVs: {list(tlvs.keys())}, len={len(tlv_data)}")
 
-        if TLV_TYPE_UUID in tlvs:
-            response_tlv = self._handle_checkin(tlvs)
-        elif TLV_TYPE_COMMAND in tlvs:
+        if TLV_TYPE_COMMAND in tlvs:
             cmd = tlvs[TLV_TYPE_COMMAND].decode("utf-8")
             if cmd == "get_tasking":
                 response_tlv = self._handle_get_tasking(tlvs)
@@ -180,6 +227,8 @@ class MockMythicState:
                 response_tlv = self._handle_post_response(tlvs)
             else:
                 response_tlv = self._handle_command_response(cmd, tlvs)
+        elif TLV_TYPE_UUID in tlvs:
+            response_tlv = self._handle_checkin(tlvs)
         else:
             return self._error(f"unknown message: no UUID or COMMAND TLV")
 
@@ -233,9 +282,14 @@ class MockMythicState:
 
         self._log("TASKING", f"sending {len(tasks)} tasks")
 
-        tasks_json = json.dumps(tasks).encode("utf-8")
-        response = pack_tlv(TLV_TYPE_COMMAND, "get_tasking")
-        response += pack_tlv(TLV_TYPE_DATA, tasks_json)
+        # Frozen wire contract (translator.translate_to_c2_format): the
+        # get_tasking reply is concatenated raw TLV triples per task:
+        # COMMAND + TASKID + DATA(schema-packed params). No wrapper TLV.
+        response = b""
+        for task in tasks:
+            response += pack_tlv(TLV_TYPE_COMMAND, task["command"])
+            response += pack_tlv(TLV_TYPE_TASKID, task["id"])
+            response += pack_tlv(TLV_TYPE_DATA, _pack_params(task["command"], task.get("parameters") or {}))
         return response
 
     def _handle_post_response(self, tlvs):
@@ -345,7 +399,8 @@ class MockMythicHandler(BaseHTTPRequestHandler):
             cmd = self.path.split("/queue/")[1].split("?")[0]
             params_str = self.path.split("?params=")[1] if "?params=" in self.path else "{}"
             try:
-                params = json.loads(params_str)
+                from urllib.parse import unquote
+                params = json.loads(unquote(params_str))
             except Exception:
                 params = {}
             task_uuid = self.server_state.queue_task(cmd, params)
