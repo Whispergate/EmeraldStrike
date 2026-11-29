@@ -1,7 +1,12 @@
 # P1a Spec — Skeleton → First Callback (HTTP, core commands)
 
-Status: READY FOR DISPATCH. Prereqs committed: wire-contract.md (frozen),
-python-salvage-audit.md, v1-reference/ (extracted at b3bc0f2).
+Status: **PASSED (2026-11-29)** — stock-LoadLibrary harness → encrypted
+checkin → callback adoption → `shell whoami` → `post_response "user\n"`
+with correct task_id. Implant needed only two compile-level fixes
+(missing TLV constants 0x18/0x19, a `&resp_len` call-site slip); every
+runtime failure during the gate was mock-harness drift (see
+tests/mock_mythic_server.py fix commit). Next: P1b (SMB + injection
+engine + shinject + migrate).
 
 ## Mission
 
