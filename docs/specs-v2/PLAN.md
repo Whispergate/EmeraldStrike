@@ -124,3 +124,13 @@ P5  T1 suite v2 + v4 container (pinned mythic_container, semver,
    start but only http implements in P1.)
 4. x86: skip entirely for v2 (x64-only like CS 4.13 UDRLs) or plan a
    dll-x86 target? (Recommend: x64-only v2.)
+
+## Frozen decisions (verified against sources)
+
+- **BOF arg packing is CS big-endian** (BOF-PE common/standalone.cpp
+  Reverse32 before every int/len write; CS bof_pack convention; classic
+  BOFs byteswap in BeaconDataInt). v1's little-endian `_bof_pack` was an
+  internal deviation. v2 adopts big-endian for BOTH classic BOF and
+  BOF-PE args — CS-ecosystem BOFs and Forge/Armory BOFs then execute
+  unmodified. v1 payloads are not wire-compatible (new implant, new
+  contract — acceptable).
