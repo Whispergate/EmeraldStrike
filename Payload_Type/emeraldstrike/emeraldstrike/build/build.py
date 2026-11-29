@@ -28,7 +28,7 @@ from pydantic import BaseModel
 from esbuild import (COMMANDS, Config, EvasionFlags, assemble_rdi,
                      build_wrapper_c, render_config)
 
-AGENT_CODE = Path(__file__).resolve().parent
+AGENT_CODE = Path(__file__).resolve().parent.parent / "agent_code"
 
 # --execution-method maps onto the agent's injection_technique enum
 # (reserved for future injection methods):
@@ -189,9 +189,13 @@ def compile_rdi_bootstrap(agent_code: Path) -> bytes:
     exe = obj_dir / "emeraldstrike.rdi.x64.exe"
     bin_out = agent_code / "bin" / "emeraldstrike.rdi.x64.bin"
 
+    # NO -masm=intel here: rdi_main.cc carries AT&T inline asm (movq %%gs:0x60)
+    # that fails to assemble under intel dialect - the v1-arc trap. The
+    # canonical bootstrap build is `make rdi-x64` (same flag set); this CLI
+    # path must stay identical to it.
     run([CC, "-target", "x86_64-w64-mingw32", src, "-o", obj_main, "-c",
          "-Os", "-nostdlib", "-fno-exceptions", "-fno-stack-protector",
-         "-fpack-struct=8", "-mno-sse", "-masm=intel", "-std=c++20",
+         "-fpack-struct=8", "-mno-sse", "-std=c++20",
          "-fno-asynchronous-unwind-tables", "-fno-ident", "-fno-builtin",
          "-s", "-w", "-fno-function-sections", "-fno-zero-initialized-in-bss",
          "-fms-extensions", "-fno-jump-tables",

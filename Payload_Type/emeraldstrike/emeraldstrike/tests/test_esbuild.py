@@ -1,7 +1,13 @@
-"""T1 tests for the shared renderer (agent_code/esbuild.py).
+"""T1 tests for the shared renderer (build/esbuild.py, package level).
 
-esbuild.py must import cleanly with NO mythic_container dependency — the same
-module backs both the Mythic builder and the standalone build.py CLI.
+esbuild.py must import cleanly with NO mythic_container dependency - the same
+module backs both the Mythic builder (agent_functions/builder.py) and the
+standalone CLI (build/build.py).
+
+v2 layout notes: the renderer lives at package-level build/esbuild.py
+(agent_code/ has no esbuild.py in the v2 tree), and the command registry is
+read from agent_code/templates/config.h.j2 (include/config.h is rendered
+output that only exists after a build).
 """
 import os
 import struct
@@ -9,8 +15,10 @@ import sys
 
 import pytest
 
-AGENT_CODE = os.path.join(os.path.dirname(__file__), "..", "agent_code")
-sys.path.insert(0, AGENT_CODE)
+PKG_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+BUILD_DIR = os.path.join(PKG_ROOT, "build")
+AGENT_CODE = os.path.join(PKG_ROOT, "agent_code")
+sys.path.insert(0, BUILD_DIR)
 
 import esbuild  # noqa: E402
 
@@ -26,10 +34,12 @@ def _default_cfg(**kw):
 
 
 class TestCommandsRegistry:
-    def test_registry_built_from_config_h(self):
-        # INCLUDE_CMD_ macros in include/config.h are the single source of
-        # truth for the registry
-        text = open(os.path.join(AGENT_CODE, "include", "config.h"),
+    def test_registry_built_from_config_template(self):
+        # INCLUDE_CMD_* macros in templates/config.h.j2 are the single
+        # source of truth for the registry (the renderer reads the template;
+        # include/config.h is rendered output and may not exist in a clean
+        # tree)
+        text = open(os.path.join(AGENT_CODE, "templates", "config.h.j2"),
                     encoding="utf-8", errors="replace").read()
         import re
         macros = re.findall(r"#\s*define\s+(INCLUDE_CMD_\w+)", text)
@@ -120,6 +130,7 @@ class TestAssembleRDI:
         blob = esbuild.assemble_rdi(bootstrap, dll)
         # Frozen contract: 16-byte descriptor (12 field bytes + 4 reserved),
         # DLL bytes start at descriptor+16 - rdi_main.cc reads them there.
+        assert esbuild.RDI_DESCRIPTOR_SIZE == 16
         assert len(blob) == 300 + 16 + 102
         magic, dll_size = struct.unpack("<II", blob[300:308])
         xor_key = blob[308]
@@ -179,7 +190,7 @@ class TestWrapperSource:
 
 class TestImportPurity:
     def test_no_mythic_imports(self):
-        src = open(os.path.join(AGENT_CODE, "esbuild.py"),
+        src = open(os.path.join(BUILD_DIR, "esbuild.py"),
                    encoding="utf-8").read()
         assert "from mythic" not in src
         assert "import mythic" not in src

