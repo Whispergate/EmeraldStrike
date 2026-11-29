@@ -99,6 +99,7 @@ MOCK_CMD_SCHEMAS = {
     "link": [("host", "string"), ("pipename", "string")],
     "unlink": [("pipename", "string")],
     "migrate": [("pid", "int32")],
+    "inline_execute": [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
 }
 
 
@@ -599,8 +600,12 @@ class MockMythicHandler(BaseHTTPRequestHandler):
                 from urllib.parse import unquote as _uq
                 callback_uuid = _uq(cb_part)
             try:
-                from urllib.parse import unquote
-                params = json.loads(unquote(params_str))
+                # unquote_plus: json.dumps emits ', '/' ' separators which
+                # quote_plus encodes as '+'; plain unquote leaves the '+'
+                # literal and json.loads dies at the first one (proven live:
+                # the inline_execute gate queued an EMPTY-params task).
+                from urllib.parse import unquote_plus
+                params = json.loads(unquote_plus(params_str))
             except Exception:
                 params = {}
             task_uuid = self.server_state.queue_task(cmd, params, callback_uuid=callback_uuid)

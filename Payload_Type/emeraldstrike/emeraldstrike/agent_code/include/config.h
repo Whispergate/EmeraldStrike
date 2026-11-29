@@ -24,7 +24,7 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 #define INCLUDE_CMD_GETUID
 #define INCLUDE_CMD_PS
 // #undef INCLUDE_CMD_SHINJECT
-#define INCLUDE_CMD_MIGRATE
+// #undef INCLUDE_CMD_MIGRATE
 // #undef INCLUDE_CMD_LINK
 // #undef INCLUDE_CMD_UNLINK
 // #undef INCLUDE_CMD_KILL
@@ -32,7 +32,7 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 // #undef INCLUDE_CMD_MV
 // #undef INCLUDE_CMD_RM
 // #undef INCLUDE_CMD_MKDIR
-// #undef INCLUDE_CMD_INLINE_EXECUTE
+#define INCLUDE_CMD_INLINE_EXECUTE
 // #undef INCLUDE_CMD_INJECT
 // #undef INCLUDE_CMD_CONFIG
 // #undef INCLUDE_CMD_SPAWNTO_X64

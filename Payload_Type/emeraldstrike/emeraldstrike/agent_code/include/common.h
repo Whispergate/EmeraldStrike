@@ -573,6 +573,7 @@ int   es_strlen(const char* s);
 VOID  es_strcpy(char* dst, const char* src);
 
 
+
 #define TRACE(inst, m) ((void)0)
 
 #ifdef DEBUG

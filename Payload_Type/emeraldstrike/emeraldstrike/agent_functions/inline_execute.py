@@ -47,6 +47,12 @@ def _split_bof_args(s: str) -> list:
 def _bof_pack(fmt: str, args: list) -> bytes:
     """Pack arguments into CS-compatible binary format for BOF consumption.
 
+    Endianness: ALL multi-byte scalars (lengths, ints, shorts) are BIG-ENDIAN
+    per the frozen v2 contract (docs/specs-v2/P3-execution-stack.md, PLAN.md
+    frozen decisions) matching CS bof_pack and the v2 agent-side data API
+    (bof_api.cc reads b[0]<<24). v1 packed little-endian - an internal
+    deviation retired in v2; ecosystem BOFs expect BE.
+
     Format chars: z=ANSI string, Z=wide string, i=int32, s=int16, b=binary(base64).
     Strict: every format char consumes exactly one argument. Count or type
     mismatches raise BOFArgError with the offending position instead of
@@ -62,18 +68,18 @@ def _bof_pack(fmt: str, args: list) -> bytes:
     for idx, (c, val) in enumerate(zip(fmt, args), start=1):
         if c == "z":
             encoded = val.encode("utf-8") + b"\x00"
-            buf += struct.pack("<I", len(encoded)) + encoded
+            buf += struct.pack(">I", len(encoded)) + encoded
         elif c == "Z":
             encoded = val.encode("utf-16-le") + b"\x00\x00"
-            buf += struct.pack("<I", len(encoded)) + encoded
+            buf += struct.pack(">I", len(encoded)) + encoded
         elif c == "i":
             try:
-                buf += struct.pack("<I", int(val, 10) & 0xFFFFFFFF)
+                buf += struct.pack(">I", int(val, 10) & 0xFFFFFFFF)
             except ValueError:
                 raise BOFArgError(f"argument {idx} ('{val}') is not a valid int32 for ArgumentTypes 'i'")
         elif c == "s":
             try:
-                buf += struct.pack("<H", int(val, 10) & 0xFFFF)
+                buf += struct.pack(">H", int(val, 10) & 0xFFFF)
             except ValueError:
                 raise BOFArgError(f"argument {idx} ('{val}') is not a valid int16 for ArgumentTypes 's'")
         elif c == "b":
@@ -81,7 +87,7 @@ def _bof_pack(fmt: str, args: list) -> bytes:
                 raw = base64.b64decode(val, validate=True)
             except Exception:
                 raise BOFArgError(f"argument {idx} is not valid base64 for ArgumentTypes 'b'")
-            buf += struct.pack("<I", len(raw)) + raw
+            buf += struct.pack(">I", len(raw)) + raw
         else:
             raise BOFArgError(
                 f"unknown ArgumentTypes char '{c}' at position {idx} (valid: z Z i s b)"

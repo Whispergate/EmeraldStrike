@@ -51,3 +51,6 @@ VOID cmd_shinject(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #ifdef INCLUDE_CMD_MIGRATE
 VOID cmd_migrate(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+#ifdef INCLUDE_CMD_INLINE_EXECUTE
+VOID cmd_inline_execute(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
