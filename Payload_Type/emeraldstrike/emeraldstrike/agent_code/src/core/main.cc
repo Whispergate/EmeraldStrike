@@ -25,9 +25,10 @@
 #include "transport_http.h"   // W3: http_post_response
 #endif
 
-#ifdef SMB_TRANSPORT
-#include "transport_smb.h"     // B1: smb_server_loop / es_smb_process_tasking
-#endif
+// transport_smb.h declares the ALWAYS-COMPILED client half too (link/
+// relay from any transport); the server-half functions are only CALLED
+// under SMB_TRANSPORT, so an unconditional include is link-safe.
+#include "transport_smb.h"
 
 // ─── Dispatch contract (v1 commands.h carried this; the v2 header set only
 // carries handler prototypes, so the entry points are declared here and
@@ -1211,9 +1212,12 @@ VOID agent_main(PINSTANCE inst) {
             // [len32+uuid | len32+base64-msg] pairs — tasking destined for
             // linked peers. Relay each over the peer's pipe and queue the
             // (decrypted) reply as an ACTION_LINK_MSG blob for the next
-            // get_tasking drain.
-#ifdef SMB_TRANSPORT
-            {
+            // get_tasking drain. Gated on INCLUDE_CMD_LINK (not SMB_TRANSPORT): the
+            // relay uses only the always-compiled client half (smb_send_frame) +
+            // LinkedPeers, so any agent that can link can relay - an HTTP-only
+            // parent with the link command must still relay peer tasking.
+            #if defined(SMB_TRANSPORT) || defined(INCLUDE_CMD_LINK)
+                        {
                 DWORD del_blob_len = 0;
                 BYTE* del_blob = tlv_find(tasks, tasks_len, TLV_TYPE_DELEGATES, &del_blob_len);
                 if (del_blob && del_blob_len > 1 && del_blob[0] == LINK_MSG) {

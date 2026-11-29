@@ -187,21 +187,21 @@ BOOL smb_recv_frame(PINSTANCE inst, HANDLE h, BYTE** out, DWORD* out_len) {
     *out = NULL;
     *out_len = 0;
 
-    // Wait for data with a BOUNDED ~2s poll (20 x 100ms). v1 looped forever
-    // on a connected-but-silent client, wedging the single pipe instance.
-    // PeekNamedPipe fails with ERROR_BROKEN_PIPE once the client
-    // disconnects, which exits immediately; ~2s of zero bytes means a dead
-    // or wedged client - the server drops the session and the client
-    // re-links.
+    // Wait for data as long as the client stays connected. A BOUNDED poll
+    // here kills idle-but-alive links: the parent legitimately sits silent
+    // between relay cycles (peer tasking may arrive much later), so any
+    // timeout drops the pipe between the handshake and the first delegate
+    // task (regression observed live in the P1b gate - sent_ok=0 after a
+    // 2s poll). Liveness = PeekNamedPipe failing with ERROR_BROKEN_PIPE
+    // when the client disconnects; that is the ONLY exit.
     DWORD avail = 0;
     BOOL got = FALSE;
-    for (int poll = 0; poll < 20; poll++) {
+    for (;;) {
         if (!inst->Win32.PeekNamedPipe(h, NULL, 0, NULL, &avail, NULL))
             return FALSE;               // client gone / pipe broken
         if (avail > 0) { got = TRUE; break; }
         inst->Win32.Sleep(100);
     }
-    if (!got) return FALSE;             // ~2s of silence - drop the session
     if (avail > SMB_MAX_MSG) return FALSE;
 
     BYTE* buf = (BYTE*)es_malloc(inst, avail);

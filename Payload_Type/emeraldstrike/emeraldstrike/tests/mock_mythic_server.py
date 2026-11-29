@@ -96,6 +96,8 @@ MOCK_CMD_SCHEMAS = {
     "exit": [("method_int", "int32")],
     "getuid": [],
     "ps": [],
+    "link": [("host", "string"), ("pipename", "string")],
+    "unlink": [("pipename", "string")],
 }
 
 
