@@ -113,19 +113,49 @@ P5  T1 suite v2 + v4 container (pinned mythic_container, semver,
     regressions (execute_assembly FileSearch fix, sleep floor, shell
     terminator via the new cmd_shell).
 
-## Open questions for the user
+## Open questions — ANSWERED (user, 2026-11-29)
 
-1. Python layer: keep the surviving agent_functions/translator as the
-   frozen contract (v2 implements its wire), or rebuild the Mythic side
-   too? (Recommend: keep + v4-pin the container deps.)
-2. Day-one command scope: core set first (P1 list above) with the rest
-   ported in P4, or full 68-command parity from the start? (Recommend:
-   core first.)
-3. Transports: http-only until P4, or all three from P1? (Recommend:
-   http first; the transport layer is designed multi-transport from the
-   start but only http implements in P1.)
-4. x86: skip entirely for v2 (x64-only like CS 4.13 UDRLs) or plan a
-   dll-x86 target? (Recommend: x64-only v2.)
+1. Python layer: **salvage** — audit the surviving agent_functions/
+   translator; keep what is v4-clean, patch what is close, rebuild what is
+   not. (Audit dispatched; wire contract frozen to translator
+   `_CMD_SCHEMAS`.)
+2. Command scope: **core first + migrate and shinject**. Core set:
+   shell, ls, cd, cat, upload, download, sleep, exit, getuid, ps,
+   shinject (NEW), migrate (NEW — inject self into a remote process and
+   hand over, injection-engine dependent). Remaining commands port in P4.
+   Note: the surviving wire contract has `inject` (pid + shellcode_data);
+   shinject is the new canonical name, `inject` remains as alias or is
+   folded in.
+3. Transports: **HTTP and SMB first** (both in P1; SMB pulls in the P2P
+   link/unlink + delegate path early). azure_blob ports in P4.
+4. **x64 only** for v2.
+
+## Phase plan (locked)
+
+P0  DONE — recon notes (4) + plan + user scoping.
+
+P1  Skeleton → first callback + injection core, split:
+    P1a — DllMain protocol entry, INSTANCE, config parse, TLV
+    parser/packager, dispatch, HTTP transport (wininet), EKE checkin +
+    get_tasking/post_response loop, core commands (shell, ls, cd, cat,
+    upload, download, sleep, exit, getuid, ps). Gate: callback against
+    the mock Mythic server, `shell whoami` round-trips.
+    P1b — SMB transport (server + client halves), link/unlink + delegate
+    routing, injection engine (apc default, crt option), shinject,
+    migrate. Gate: link two agents over SMB; migrate to a sacrificial
+    process and confirm the new callback.
+
+P2  Delivery: in-repo RDI stage-0 + `loader_type=udrl` kit loader +
+    builder/renderer wiring (salvaged builder + new agent_code layout).
+
+P3  Execution stack: inline_execute (classic COFF, big-endian args) +
+    BOF-PE magic-dispatch + execute_assembly (inline CLR + fork_and_run)
+    + register_* flows + tasking-time technique override.
+
+P4  Evasion suite + remaining command port + azure_blob + sleep masks
+    (in-agent Ekko option + kit sleepmask COFF interop).
+
+P5  T1 suite v2 + v4 container (pinned) + T2 full sweep.
 
 ## Frozen decisions (verified against sources)
 
