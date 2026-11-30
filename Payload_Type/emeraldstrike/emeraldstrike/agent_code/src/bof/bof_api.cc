@@ -23,7 +23,7 @@
 //    bof_api_resolve goes through XSTR stack strings (no .rdata names).
 
 #include "config.h"
-#ifdef INCLUDE_CMD_INLINE_EXECUTE
+#if defined(INCLUDE_CMD_INLINE_EXECUTE) || defined(INCLUDE_CMD_EXECUTE_BOFPE)
 
 #include "bof_loader.h"
 #include <stdarg.h>

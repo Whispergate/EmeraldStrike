@@ -17,6 +17,7 @@ from .mv import MvCommand
 from .rm import RmCommand
 from .mkdir import MkdirCommand
 from .inline_execute import InlineExecuteCommand
+from .execute_bofpe import ExecuteBOFPECommand
 from .inject import InjectCommand
 from .config import ConfigCommand
 from .spawnto_x64 import SpawntoX64Command

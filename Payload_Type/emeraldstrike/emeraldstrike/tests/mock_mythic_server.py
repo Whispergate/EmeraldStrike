@@ -100,6 +100,7 @@ MOCK_CMD_SCHEMAS = {
     "unlink": [("pipename", "string")],
     "migrate": [("pid", "int32")],
     "inline_execute": [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
+    "execute_bofpe": [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
 }
 
 
@@ -501,6 +502,13 @@ class MockMythicState:
             msg["file_data"] = base64.b64encode(tlvs[TLV_TYPE_FILEDATA]).decode()
 
         self._log("POST_RESPONSE", json.dumps(msg, indent=2))
+        for _k, _v in tlvs.items():
+            _p = _v[:200]
+            try:
+                _s = _p.decode("utf-8")
+            except UnicodeDecodeError:
+                _s = _p.hex()
+            print(f"[RESPONSE TLV {_k:#04x}] len={len(_v)}: {_s}", flush=True)
 
         with self.lock:
             self.responses.append(msg)

@@ -80,6 +80,9 @@ VOID register_commands(PINSTANCE inst) {
 #ifdef INCLUDE_CMD_INLINE_EXECUTE
     _register(XSTR("inline_execute"), cmd_inline_execute);
 #endif
+#ifdef INCLUDE_CMD_EXECUTE_BOFPE
+    _register(XSTR("execute_bofpe"), cmd_execute_bofpe);
+#endif
 }
 
 VOID dispatch_command(PINSTANCE inst, const char* cmd_name, BYTE* args, DWORD args_len,

@@ -33,6 +33,7 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 // #undef INCLUDE_CMD_RM
 // #undef INCLUDE_CMD_MKDIR
 #define INCLUDE_CMD_INLINE_EXECUTE
+#define INCLUDE_CMD_EXECUTE_BOFPE
 // #undef INCLUDE_CMD_INJECT
 // #undef INCLUDE_CMD_CONFIG
 // #undef INCLUDE_CMD_SPAWNTO_X64

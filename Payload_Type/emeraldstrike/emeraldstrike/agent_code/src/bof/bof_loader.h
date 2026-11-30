@@ -52,4 +52,19 @@ DWORD bof_execute_coff(PINSTANCE inst, BYTE* coff, DWORD coff_len,
                        BYTE* packed_args, DWORD packed_len,
                        PPACKAGE response);
 
+// ── BOF-PE loader (pe_loader.cc, W-B) ────────────────────────────────────────
+// Map + execute one fully linked x64 PE (BOF-PE, NetSPI contract) in-process
+// on the tasking thread: preferred-base VirtualAlloc RW -> headers/sections
+// (.discard* and BSS skipped) -> base relocs only when the base moved ->
+// imports (beacon.dll names intercepted through bof_api_resolve straight
+// into the IAT; BeaconInvokeStandalone -> NULL; real DLLs LoadLibraryA +
+// GetProcAddress with one-level forwarder follow-through) -> exec sections
+// flip PAGE_EXECUTE_READ (zero RWX) -> RtlAddFunctionTable -> TLS callbacks
+// -> FIRST export called as go(packed, len) -> cleanup.
+// Returns 0 on success; on failure appends a step-coded message to the
+// response (is_error TRUE) and returns the step code (1..9).
+DWORD bof_execute_pe(PINSTANCE inst, BYTE* pe, DWORD pe_len,
+                     BYTE* packed_args, DWORD packed_len,
+                     PPACKAGE response);
+
 #endif // EMERALDSTRIKE_BOF_LOADER_H

@@ -43,7 +43,9 @@ all: dll-x64
 dll-x64: $(OBJS)
 	@ echo "compiling emeraldstrike x64 DLL"
 	@ mkdir -p bin
-	@ rm -f bin/obj/rdi_main.obj bin/obj/rdi_entry.obj
+	@ rm -f bin/obj/rdi_main.obj bin/obj/rdi_entry.obj \
+	       bin/obj/rdi_main.x64.obj bin/obj/rdi_entry.x64.obj \
+	       bin/obj/emeraldstrike.rdi.x64.exe
 	@ $(CCX64) bin/obj/*.obj -o bin/$(NAME).x64.dll -shared $(CFLAGS) $(INC) \
 	  -Wl,-s,--enable-stdcall-fixup,-e,DllMain,--exclude-all-symbols,-Map=bin/$(NAME).x64.map
 	@ strip --strip-all --remove-section=.comment --remove-section=.note.GNU-stack bin/$(NAME).x64.dll

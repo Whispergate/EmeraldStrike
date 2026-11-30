@@ -255,6 +255,7 @@ _CMD_SCHEMAS = {
     "mkdir":           [("path", "string")],
     "inject":          [("pid", "int32"), ("shellcode_data", "b64")],
     "inline_execute":  [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
+    "execute_bofpe":   [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
     "config":          [("action", "string"), ("key", "string"), ("value", "int32")],
     "spawnto_x64":     [("application", "string"), ("arguments", "string")],
     "spawnto_x86":     [("application", "string"), ("arguments", "string")],

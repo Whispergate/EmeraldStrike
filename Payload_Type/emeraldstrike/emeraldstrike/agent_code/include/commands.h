@@ -54,3 +54,6 @@ VOID cmd_migrate(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #ifdef INCLUDE_CMD_INLINE_EXECUTE
 VOID cmd_inline_execute(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+#ifdef INCLUDE_CMD_EXECUTE_BOFPE
+VOID cmd_execute_bofpe(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
