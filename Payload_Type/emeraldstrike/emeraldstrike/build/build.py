@@ -80,6 +80,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--proxy-user", default="")
     p.add_argument("--proxy-pass", default="")
     p.add_argument("--pipename", default="", help="SMB pipe name (smb transport)")
+    p.add_argument("--azure-endpoint", default="",
+                   help="Azure blob endpoint host (azure_blob transport)")
+    p.add_argument("--azure-container", default="",
+                   help="Azure blob container name (azure_blob transport)")
+    p.add_argument("--azure-sas", default="",
+                   help="Container-scoped SAS query string (azure_blob transport)")
     p.add_argument("--injection-technique",
                    choices=["crt", "apc", "section", "cascade", "custom"],
                    default=None,
@@ -142,6 +148,9 @@ def build_config(args: argparse.Namespace) -> Config:
         proxy_user=args.proxy_user,
         proxy_pass=args.proxy_pass,
         smb_pipename=args.pipename,
+        azure_endpoint=args.azure_endpoint,
+        azure_container=args.azure_container,
+        azure_sas=args.azure_sas,
         interval_s=max(1, args.sleep_time // 1000),
         transport=args.transport,
         commands=[c.lower() for c in args.commands],

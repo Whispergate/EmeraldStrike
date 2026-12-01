@@ -2,6 +2,8 @@ NAME   := emeraldstrike
 
 CCACHE := $(shell command -v ccache 2>/dev/null)
 CCX64  := $(CCACHE) clang -target x86_64-w64-mingw32
+NASM64 := nasm
+nasm64 := $(NASM64)
 
 # v2 implant: a normal x64 PE DLL, -nostdlib (manually mapped DLLs never run
 # CRT init), relocations preserved for reflective loading. Entry DllMain.
@@ -43,9 +45,8 @@ all: dll-x64
 dll-x64: $(OBJS)
 	@ echo "compiling emeraldstrike x64 DLL"
 	@ mkdir -p bin
-	@ rm -f bin/obj/rdi_main.obj bin/obj/rdi_entry.obj \
-	       bin/obj/rdi_main.x64.obj bin/obj/rdi_entry.x64.obj \
-	       bin/obj/emeraldstrike.rdi.x64.exe
+	@ rm -f bin/obj/rdi_*.obj bin/obj/emeraldstrike.rdi.x64.exe
+	@ $(nasm64) -f win64 -o bin/obj/ghost_spoof.x64.obj src/evasion/ghost_spoof.x64.asm
 	@ $(CCX64) bin/obj/*.obj -o bin/$(NAME).x64.dll -shared $(CFLAGS) $(INC) \
 	  -Wl,-s,--enable-stdcall-fixup,-e,DllMain,--exclude-all-symbols,-Map=bin/$(NAME).x64.map
 	@ strip --strip-all --remove-section=.comment --remove-section=.note.GNU-stack bin/$(NAME).x64.dll

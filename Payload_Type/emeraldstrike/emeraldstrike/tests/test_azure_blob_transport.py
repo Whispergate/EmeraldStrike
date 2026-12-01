@@ -7,7 +7,8 @@ import struct
 # and builder are siblings of this directory.
 AGENT = os.path.join(os.path.dirname(__file__), "..", "agent_code")
 BUILDER = os.path.join(os.path.dirname(__file__), "..", "agent_functions", "builder.py")
-ESBUILD = os.path.join(AGENT, "esbuild.py")
+# The C2-side builder lives in build/, a sibling of the tests' parent dir.
+ESBUILD = os.path.join(os.path.dirname(__file__), "..", "build", "esbuild.py")
 
 
 def read(*p):
@@ -63,7 +64,8 @@ class TestTransportSource:
 
 class TestMainWiring:
     def setup_method(self):
-        self.main = read(AGENT, "src", "main.cc")
+        # v2 tree layout: the agent entry point lives at src/core/main.cc
+        self.main = read(AGENT, "src", "core", "main.cc")
 
     def test_parse_config_blob_branch(self):
         assert "#ifdef AZURE_BLOB_TRANSPORT" in self.main
