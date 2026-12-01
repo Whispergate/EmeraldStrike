@@ -266,6 +266,33 @@ VOID register_commands(PINSTANCE inst) {
 #ifdef INCLUDE_CMD_CURL
     _register(XSTR("curl"), cmd_curl);
 #endif
+// ── P4-E batch 2: lateral movement / execution ──────────────────────────────
+#ifdef INCLUDE_CMD_POWERPICK
+    _register(XSTR("powerpick"), cmd_powerpick);
+#endif
+#ifdef INCLUDE_CMD_SCREENSHOT
+    _register(XSTR("screenshot"), cmd_screenshot);
+#endif
+#ifdef INCLUDE_CMD_DCOMEXEC
+    _register(XSTR("dcomexec"), cmd_dcomexec);
+#endif
+#ifdef INCLUDE_CMD_PSEXEC
+    _register(XSTR("psexec"), cmd_psexec);
+#endif
+#ifdef INCLUDE_CMD_PSEXEC_PSH
+    _register(XSTR("psexec_psh"), cmd_psexec_psh);
+#endif
+#ifdef INCLUDE_CMD_WINRM
+    _register(XSTR("winrm"), cmd_winrm);
+#endif
+#ifdef INCLUDE_CMD_WMIEXEC
+    _register(XSTR("wmiexec"), cmd_wmiexec);
+#endif
+#ifdef INCLUDE_CMD_SPOOF_TEST
+#ifdef INCLUDE_EVASION_CALLSTACK_SPOOF
+    _register(XSTR("spooftest"), cmd_spooftest);
+#endif
+#endif
 }
 
 VOID dispatch_command(PINSTANCE inst, const char* cmd_name, BYTE* args, DWORD args_len,

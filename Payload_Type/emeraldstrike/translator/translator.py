@@ -303,6 +303,15 @@ _CMD_SCHEMAS = {
     "token_store":       [("action", "string"), ("id", "int32")],
     "socks":             [("action", "string")],
     "rportfwd":          [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")],
+    # ── P4-E batch 2: lateral movement / execution (orders match the agent
+    # parser_* calls in the cmd_*.cc handlers exactly) ──────────────────────
+    "dcomexec":          [("host", "string"), ("command", "string")],
+    "psexec":            [("host", "string"), ("file_data", "b64"), ("delete_after", "int32")],
+    "psexec_psh":        [("host", "string"), ("enc_cmd", "string")],
+    "winrm":             [("host", "string"), ("command", "string"), ("username", "string"), ("password", "string")],
+    "wmiexec":           [("host", "string"), ("command", "string")],
+    "screenshot":        [],
+    "spooftest":         [],
 }
 # P1b B3: explicit wire schema for shinject (pid -> shellcode_data -> technique;
 # technique "" = build default apc). Appended OUTSIDE the dict literal so this is

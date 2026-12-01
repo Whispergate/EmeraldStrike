@@ -235,3 +235,31 @@ VOID cmd_portscan(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #ifdef INCLUDE_CMD_CURL
 VOID cmd_curl(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+
+// ── P4-E batch 2 (lateral movement / execution / CLR / spoof verification) ──
+#ifdef INCLUDE_CMD_POWERPICK
+VOID cmd_powerpick(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_SCREENSHOT
+VOID cmd_screenshot(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_DCOMEXEC
+VOID cmd_dcomexec(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_PSEXEC
+VOID cmd_psexec(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_PSEXEC_PSH
+VOID cmd_psexec_psh(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_WINRM
+VOID cmd_winrm(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_WMIEXEC
+VOID cmd_wmiexec(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_SPOOF_TEST
+#ifdef INCLUDE_EVASION_CALLSTACK_SPOOF
+VOID cmd_spooftest(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#endif

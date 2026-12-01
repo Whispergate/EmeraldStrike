@@ -165,6 +165,14 @@ MOCK_CMD_SCHEMAS = {
     "ping": [("host", "string"), ("count", "string")],
     "dns": [("host", "string")],
     "tasks": [],
+    # ── P4-E batch 2 (mirror of translator _CMD_SCHEMAS exactly) ──────────
+    "dcomexec": [("host", "string"), ("command", "string")],
+    "psexec": [("host", "string"), ("file_data", "b64"), ("delete_after", "int32")],
+    "psexec_psh": [("host", "string"), ("enc_cmd", "string")],
+    "winrm": [("host", "string"), ("command", "string"), ("username", "string"), ("password", "string")],
+    "wmiexec": [("host", "string"), ("command", "string")],
+    "screenshot": [],
+    "spooftest": [],
 }
 
 

@@ -55,3 +55,13 @@ from .uptime import UptimeArguments, UptimeCommand
 from .wget import WgetArguments, WgetCommand
 from .windowlist import WindowlistArguments, WindowlistCommand
 from .ppid import PpidArguments, PpidCommand
+
+# ── P4-E batch 2: lateral movement / execution ──────────────────────────────
+from .dcomexec import DcomexecArguments, DcomexecCommand
+from .psexec import PsexecArguments, PsexecCommand
+from .psexec_psh import PsexecPshArguments, PsexecPshCommand
+from .winrm import WinrmArguments, WinrmCommand
+from .wmiexec import WmiexecArguments, WmiexecCommand
+from .screenshot import ScreenshotArguments, ScreenshotCommand
+from .powerpick import PowerpickArguments, PowerpickCommand
+from .spooftest import SpooftestArguments, SpooftestCommand
