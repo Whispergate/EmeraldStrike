@@ -95,3 +95,8 @@ VOID cmd_data_store(PINSTANCE inst, PPARSER args, PPACKAGE response);
 // consult API: inline_execute/execute_assembly resolve stored items by name
 BYTE* es_store_get(PINSTANCE inst, const char* name, DWORD* out_len);
 #endif
+#ifdef INCLUDE_CMD_EXECUTE_ASSEMBLY
+// W-C: dual-mode CLR execution (fork_and_run_int 1 = CS-style fork-and-run
+// via the CLR bootstrap stub, 0 = in-process AppDomain host)
+VOID cmd_execute_assembly(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif

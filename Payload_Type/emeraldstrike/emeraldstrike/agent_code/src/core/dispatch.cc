@@ -129,6 +129,10 @@ VOID register_commands(PINSTANCE inst) {
 #ifdef INCLUDE_CMD_DATA_STORE
     _register(XSTR("data_store"), cmd_data_store);
 #endif
+// W-C: execute_assembly (dual-mode CLR execution)
+#ifdef INCLUDE_CMD_EXECUTE_ASSEMBLY
+    _register(XSTR("execute_assembly"), cmd_execute_assembly);
+#endif
 }
 
 VOID dispatch_command(PINSTANCE inst, const char* cmd_name, BYTE* args, DWORD args_len,

@@ -117,6 +117,8 @@ MOCK_CMD_SCHEMAS = {
     "beacon_gate": [("action", "string")],
     "checkin": [],
     "data_store": [("action", "string"), ("item_name", "string"), ("item_type", "string"), ("item_data", "b64")],
+    # W-C: dual-mode CLR execution (matches translator line 264)
+    "execute_assembly": [("fork_and_run_int", "int32"), ("assembly_data", "b64"), ("arguments", "string")],
 }
 
 
