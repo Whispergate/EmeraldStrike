@@ -6,7 +6,7 @@
 // "Change the use of beacon_gate at runtime to disable/enable the
 //  functionality."
 //
-// W-D4 ships the toggle + status echo: inst->BeaconGateEnabled flips and
+// W-D4 ships the toggle + status echo: inst->bBeaconGateEnabled flips and
 // the response reports state. The BeaconGate proxy machinery (per the
 // advanced-beacongate architecture: HOOK_LIST IAT slots, sleep_mask
 // timer chain) consumes this flag when it lands — the runtime gate is
@@ -27,15 +27,15 @@ VOID cmd_beacon_gate(PINSTANCE inst, PPARSER args, PPACKAGE response) {
 
     if (action && action_len >= 2 && action[0] == 'e') {
         // starts with 'e' -> enable
-        inst->BeaconGateEnabled = TRUE;
+        inst->bBeaconGateEnabled = TRUE;
         package_add_string(inst, response, XSTR("beacon_gate enabled"));
     } else if (action && action_len >= 2 && action[0] == 'd') {
-        inst->BeaconGateEnabled = FALSE;
+        inst->bBeaconGateEnabled = FALSE;
         package_add_string(inst, response, XSTR("beacon_gate disabled"));
     } else {
         // no/unknown action: status echo
         package_add_string(inst, response,
-            inst->BeaconGateEnabled
+            inst->bBeaconGateEnabled
                 ? XSTR("beacon_gate is enabled")
                 : XSTR("beacon_gate is disabled"));
     }

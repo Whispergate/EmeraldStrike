@@ -432,10 +432,6 @@ typedef struct _INSTANCE {
     // Token ops (make_token/steal_token/rev2self)
     HANDLE ImpersonationToken;
 
-    // W-D4: beacon_gate runtime toggle (consumed by the BeaconGate
-    // machinery when it lands; the command ships the toggle now)
-    BOOL   BeaconGateEnabled;
-
     // W-D4: checkin - force an immediate callback cycle (skip next sleep)
     BOOL   ForceCheckin;
 
