@@ -115,6 +115,8 @@ MOCK_CMD_SCHEMAS = {
     "dllinject": [("pid", "int32"), ("dll_data", "b64")],
     # P4-B: runtime-selectable injection techniques (translator line 310)
     "shinject": [("pid", "int32"), ("shellcode_data", "b64"), ("technique", "string")],
+    # P4-E: batch-2 lateral/execution (translator line 265)
+    "powerpick": [("runner_data", "b64"), ("script", "string")],
     # W-D4: CS housekeeping (beacon_gate toggle / forced checkin / data-store)
     "beacon_gate": [("action", "string")],
     "checkin": [],
