@@ -386,6 +386,7 @@ typedef struct _INSTANCE {
     PVOID  pSleepMaskBase;
     BOOL   bSleepMaskLoaded;
     DWORD  dwSleepMaskTextSize;
+    DWORD  dwSleepMaskFailStep;   // sleepmask COFF loader diagnostics (0=ok)
 
     // Beacon Gate state
     BOOL   bBeaconGateEnabled;

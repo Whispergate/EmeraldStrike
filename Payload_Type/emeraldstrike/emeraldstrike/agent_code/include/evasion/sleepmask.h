@@ -10,6 +10,7 @@ typedef void (*SLEEPMASK_FUNC)(PBEACON_INFO, PFUNCTION_CALL);
 VOID sleep_mask_none(PINSTANCE inst, DWORD ms);
 VOID sleep_mask_default(PINSTANCE inst, DWORD ms);
 VOID sleep_mask_ekko(PINSTANCE inst, DWORD ms);
+VOID sleep_mask_udrl(PINSTANCE inst, DWORD ms);
 VOID do_sleep(PINSTANCE inst, DWORD ms);
 
 #ifdef _WIN64

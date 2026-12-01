@@ -54,11 +54,13 @@ static u64 call_gate(void* fn, int n, u64* a) {
     if (!fn) return 0;
     register u64 r8v __asm__("r8")  = a2;
     register u64 r9v __asm__("r9")  = a3;
-    register u64 fnv __asm__("r10") = (u64)fn;
-    __asm__ volatile("call *%%r10"
+    __asm__ volatile(
+        "sub $40, %%rsp\n"       // Win64 shadow space (0x20) + alignment
+        "call *%%rbx\n"
+        "add $40, %%rsp\n"
         : "=a"(ret)
-        : "c"(a0), "d"(a1), "r"(r8v), "r"(r9v)
-        : "r11", "memory");
+        : "c"(a0), "d"(a1), "r"(r8v), "r"(r9v), "b"(fn)
+        : "r10", "r11", "memory");
     return ret;
 }
 
