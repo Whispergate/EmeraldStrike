@@ -260,7 +260,7 @@ _CMD_SCHEMAS = {
     "spawnto_x64":     [("application", "string"), ("arguments", "string")],
     "spawnto_x86":     [("application", "string"), ("arguments", "string")],
     "spawn":           [("pid", "int32"), ("shellcode_data", "b64")],
-    "argue":             [("action", "string"), ("fake_args", "string")],
+    "argue":             [("command", "string"), ("fake_args", "string")],
     "execute_assembly":  [("fork_and_run_int", "int32"), ("assembly_data", "b64"), ("arguments", "string")],
     "powerpick":         [("runner_data", "b64"), ("script", "string")],
     "exit":              [("method_int", "int32")],
@@ -299,7 +299,7 @@ _CMD_SCHEMAS = {
     "ping":             [("host", "string"), ("count", "string")],
     "dns":              [("host", "string")],
     "tasks":            [],
-    "argue":             [("action", "string"), ("fake_args", "string")],
+    "argue":             [("command", "string"), ("fake_args", "string")],
     "token_store":       [("action", "string"), ("id", "int32")],
     "socks":             [("action", "string")],
     "rportfwd":          [("action", "string"), ("bind_port", "int32")],
@@ -721,3 +721,6 @@ class EmeraldStrikeTranslator(TranslationContainer):
             response.Success = False
             response.Error = str(e)
         return response
+# W-D1 CS-parity: rev2self/getprivs carry no arguments
+_CMD_SCHEMAS["rev2self"] = []
+_CMD_SCHEMAS["getprivs"] = []

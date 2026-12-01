@@ -101,6 +101,13 @@ MOCK_CMD_SCHEMAS = {
     "migrate": [("pid", "int32")],
     "inline_execute": [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
     "execute_bofpe": [("fork_and_run_int", "int32"), ("bof_data", "b64"), ("bof_args", "b64")],
+    # W-D1 CS-parity: argue (CS per-program schema) + token commands
+    "argue": [("command", "string"), ("fake_args", "string")],
+    "make_token": [("domain", "string"), ("username", "string"), ("password", "string")],
+    "steal_token": [("pid", "int32")],
+    "rev2self": [],
+    "getprivs": [],
+    "token_store": [("action", "string"), ("id", "int32")],
 }
 
 

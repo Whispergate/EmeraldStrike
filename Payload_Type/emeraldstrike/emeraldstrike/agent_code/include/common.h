@@ -419,9 +419,15 @@ typedef struct _INSTANCE {
         char x86_args[260];
     } Spawnto;
 
-    // Argument spoofing (argue command)
-    char*  argue_args;
-    DWORD  argue_len;
+    // Argument spoofing (argue command, CS semantics: per-program table;
+    // process-spawning commands consult it via argue_lookup())
+#define ES_ARGUE_MAX_ENTRIES 16
+    struct _ES_ARGUE_ENTRY {
+        char   command[64];
+        char   fake_args[192];
+        DWORD  cmd_len;
+        DWORD  args_len;
+    } ArgueTable[ES_ARGUE_MAX_ENTRIES];
 
     // Token ops (make_token/steal_token/rev2self)
     HANDLE ImpersonationToken;

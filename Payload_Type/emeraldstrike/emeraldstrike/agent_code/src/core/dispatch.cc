@@ -83,6 +83,25 @@ VOID register_commands(PINSTANCE inst) {
 #ifdef INCLUDE_CMD_EXECUTE_BOFPE
     _register(XSTR("execute_bofpe"), cmd_execute_bofpe);
 #endif
+// W-D1 CS-parity: argue + token commands
+#ifdef INCLUDE_CMD_ARGUE
+    _register(XSTR("argue"), cmd_argue);
+#endif
+#ifdef INCLUDE_CMD_MAKE_TOKEN
+    _register(XSTR("make_token"), cmd_make_token);
+#endif
+#ifdef INCLUDE_CMD_STEAL_TOKEN
+    _register(XSTR("steal_token"), cmd_steal_token);
+#endif
+#ifdef INCLUDE_CMD_REV2SELF
+    _register(XSTR("rev2self"), cmd_rev2self);
+#endif
+#ifdef INCLUDE_CMD_GETPRIVS
+    _register(XSTR("getprivs"), cmd_getprivs);
+#endif
+#ifdef INCLUDE_CMD_TOKEN_STORE
+    _register(XSTR("token_store"), cmd_token_store);
+#endif
 }
 
 VOID dispatch_command(PINSTANCE inst, const char* cmd_name, BYTE* args, DWORD args_len,

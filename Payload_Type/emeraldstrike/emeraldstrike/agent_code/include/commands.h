@@ -57,3 +57,26 @@ VOID cmd_inline_execute(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #ifdef INCLUDE_CMD_EXECUTE_BOFPE
 VOID cmd_execute_bofpe(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+// W-D1 CS-parity: token commands + argue (CS per-program semantics).
+// argue_lookup is the consult API for process-spawning commands.
+#ifdef INCLUDE_CMD_ARGUE
+VOID   cmd_argue(PINSTANCE inst, PPARSER args, PPACKAGE response);
+char*  argue_lookup(PINSTANCE inst, const char* cmdline);
+#endif
+#ifdef INCLUDE_CMD_MAKE_TOKEN
+VOID cmd_make_token(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_STEAL_TOKEN
+VOID cmd_steal_token(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_REV2SELF
+VOID cmd_rev2self(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_GETPRIVS
+VOID cmd_getprivs(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_TOKEN_STORE
+VOID cmd_token_store(PINSTANCE inst, PPARSER args, PPACKAGE response);
+// called by make_token/steal_token when they are compiled in together
+int  token_store_add(PINSTANCE inst, HANDLE token, DWORD pid);
+#endif
