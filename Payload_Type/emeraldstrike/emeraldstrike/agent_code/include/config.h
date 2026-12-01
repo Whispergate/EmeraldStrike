@@ -8,9 +8,10 @@
 static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x2d, 0x32, 0x32, 0x32, 0x32, 0x2d, 0x32, 0x32, 0x32, 0x32, 0x2d, 0x32, 0x32, 0x32, 0x32, 0x2d, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x32, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x00, 0x00, 0x03, 0xe8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x31, 0x32, 0x37, 0x2e, 0x30, 0x2e, 0x30, 0x2e, 0x31, 0x00, 0x00, 0x1f, 0x90, 0x00, 0x00, 0x00, 0x00, 0x0b, 0x4d, 0x6f, 0x7a, 0x69, 0x6c, 0x6c, 0x61, 0x2f, 0x35, 0x2e, 0x30, 0x00, 0x00, 0x00, 0x05, 0x69, 0x6e, 0x64, 0x65, 0x78, 0x00, 0x00, 0x00, 0x04, 0x64, 0x61, 0x74, 0x61, 0x00, 0x00, 0x00, 0x01, 0x71, 0x00 };
 
 // Command selection - stamped by builder
-// #undef INCLUDE_CMD_TOKEN_STORE
+#define INCLUDE_CMD_TOKEN_STORE
 // #undef INCLUDE_CMD_SOCKS
-// #undef INCLUDE_CMD_RPORTFWD
+#define INCLUDE_CMD_RPORTFWD
+#define INCLUDE_CMD_RPORTFWD_LOCAL
 #define INCLUDE_CMD_SHELL
 // #undef INCLUDE_CMD_LS
 // #undef INCLUDE_CMD_CD
@@ -33,22 +34,26 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 // #undef INCLUDE_CMD_RM
 // #undef INCLUDE_CMD_MKDIR
 #define INCLUDE_CMD_INLINE_EXECUTE
-#define INCLUDE_CMD_EXECUTE_BOFPE
+// #undef INCLUDE_CMD_EXECUTE_BOFPE
 // #undef INCLUDE_CMD_INJECT
+#define INCLUDE_CMD_DLLINJECT
+#define INCLUDE_CMD_BEACON_GATE
+#define INCLUDE_CMD_CHECKIN
+#define INCLUDE_CMD_DATA_STORE
 // #undef INCLUDE_CMD_CONFIG
 // #undef INCLUDE_CMD_SPAWNTO_X64
 // #undef INCLUDE_CMD_SPAWNTO_X86
 // #undef INCLUDE_CMD_SPAWN
-// #undef INCLUDE_CMD_ARGUE
-// #undef INCLUDE_CMD_EXECUTE_ASSEMBLY
+#define INCLUDE_CMD_ARGUE
+#define INCLUDE_CMD_EXECUTE_ASSEMBLY
 // #undef INCLUDE_CMD_POWERPICK
 // #undef INCLUDE_CMD_SCREENSHOT
 // #undef INCLUDE_CMD_RUN
 // #undef INCLUDE_CMD_EXECUTE
-// #undef INCLUDE_CMD_MAKE_TOKEN
-// #undef INCLUDE_CMD_STEAL_TOKEN
-// #undef INCLUDE_CMD_REV2SELF
-// #undef INCLUDE_CMD_GETPRIVS
+#define INCLUDE_CMD_MAKE_TOKEN
+#define INCLUDE_CMD_STEAL_TOKEN
+#define INCLUDE_CMD_REV2SELF
+#define INCLUDE_CMD_GETPRIVS
 // #undef INCLUDE_CMD_PPID
 // #undef INCLUDE_CMD_BLOCKDLLS
 // #undef INCLUDE_CMD_ENV
@@ -102,6 +107,13 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 #define INCLUDE_RPFWD
 #endif
 #endif
+// W-D2: rportfwd_local (agent-side onward relay; no C2 data plane)
+// #define INCLUDE_CMD_RPORTFWD_LOCAL
+#ifdef INCLUDE_CMD_RPORTFWD_LOCAL
+#ifndef INCLUDE_RPFWD
+#define INCLUDE_RPFWD
+#endif
+#endif
 
 // Evasion options - stamped by builder
 #define SLEEP_MASK_TYPE MASK_DEFAULT
@@ -116,6 +128,8 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 #define HH_HASH_DYNAMIC
 #define USE_WININET
 #define CALLSTACK_SPOOF_MODE SPOOF_NONE
+#define INCLUDE_GUARDRAIL_PRE_SLEEP
+#define INCLUDE_GUARDRAIL_ANTI_DEBUG
 
 // Guardrails - stamped by builder (each is an independent pre-flight check)
 // #define INCLUDE_GUARDRAIL_PRE_SLEEP
@@ -192,7 +206,12 @@ static const unsigned char CONFIG_BYTES[] = { 0x32, 0x32, 0x32, 0x32, 0x32, 0x32
 // #define INCLUDE_CMD_RM
 // #define INCLUDE_CMD_MKDIR
 // #define INCLUDE_CMD_INLINE_EXECUTE
+// #define INCLUDE_CMD_EXECUTE_BOFPE
 // #define INCLUDE_CMD_INJECT
+// #define INCLUDE_CMD_DLLINJECT
+// #define INCLUDE_CMD_BEACON_GATE
+// #define INCLUDE_CMD_CHECKIN
+// #define INCLUDE_CMD_DATA_STORE
 // #define INCLUDE_CMD_CONFIG
 // #define INCLUDE_CMD_SPAWNTO_X64
 // #define INCLUDE_CMD_SPAWNTO_X86

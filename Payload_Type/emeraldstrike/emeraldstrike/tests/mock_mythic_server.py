@@ -113,6 +113,8 @@ MOCK_CMD_SCHEMAS = {
     "rportfwd_local": [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")],
     # W-D3: dllinject (reflective DLL, migrate-blob delivery)
     "dllinject": [("pid", "int32"), ("dll_data", "b64")],
+    # P4-B: runtime-selectable injection techniques (translator line 310)
+    "shinject": [("pid", "int32"), ("shellcode_data", "b64"), ("technique", "string")],
     # W-D4: CS housekeeping (beacon_gate toggle / forced checkin / data-store)
     "beacon_gate": [("action", "string")],
     "checkin": [],
@@ -613,6 +615,15 @@ class MockMythicHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps(status).encode())
+            return
+
+        if self.path == "/dump":
+            with self.server_state.lock:
+                lines = list(self.server_state.exchange_log)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write("\n".join(lines).encode())
             return
 
         if self.path.startswith("/queue/"):

