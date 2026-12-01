@@ -1,0 +1,53 @@
+diff --git a/agent_code/src/transport/smb.cc b/agent_code/src/transport/smb.cc
+index cd081b8..5cf8e4a 100644
+--- a/agent_code/src/transport/smb.cc
++++ b/agent_code/src/transport/smb.cc
+@@ -187,18 +187,23 @@ BOOL smb_recv_frame(PINSTANCE inst, HANDLE h, BYTE** out, DWORD* out_len) {
+     *out = NULL;
+     *out_len = 0;
+ 
+-    // Wait for data as long as the client stays connected. A short timeout
+-    // here would drop the pipe between the handshake and the first delegate
+-    // task, leaving the parent with a dead handle. PeekNamedPipe fails with
+-    // ERROR_BROKEN_PIPE once the client disconnects, which exits the loop.
++    // Poll PeekNamedPipe in a bounded loop (~2s) before concluding the client
++    // sent nothing: a client writes its frame immediately after CreateFile
++    // returns, so data MUST appear within ~2s of ConnectNamedPipe. A single
++    // PeekNamedPipe at accept time races the client's first WriteFile and sees
++    // 0 bytes, dropping every handshake; an unbounded loop wedges the server
++    // forever on a client that connected and died before writing. ~2s bounds
++    // both. PeekNamedPipe fails with ERROR_BROKEN_PIPE once the client
++    // disconnects, which exits early.
+     DWORD avail = 0;
+     BOOL got = FALSE;
+-    for (;;) {
++    for (int poll = 0; poll < 20; poll++) {          // 20 x 100ms = ~2s
+         if (!inst->Win32.PeekNamedPipe(h, NULL, 0, NULL, &avail, NULL))
+             return FALSE;               // client gone / pipe broken
+         if (avail > 0) { got = TRUE; break; }
+-        inst->Win32.Sleep(100);
++        if (poll < 19) inst->Win32.Sleep(100);
+     }
++    if (!got) return FALSE;            // nothing within ~2s: dead client
+     if (avail > SMB_MAX_MSG) return FALSE;
+ 
+     BYTE* buf = (BYTE*)es_malloc(inst, avail);
+@@ -536,7 +541,17 @@ BOOL smb_link_connect(PINSTANCE inst, const char* host, const char* pipename, HA
+         NULL
+     );
+ 
+-    if (h == INVALID_HANDLE_VALUE) return FALSE;
++    // ERROR_PIPE_BUSY (233 per the verified flow; 231 = ERROR_PIPE_BUSY
++    // literal) on a later connect = a wedged single-instance server (the
++    // one instance is held by a dead/hung client). Log and return cleanly;
++    // the parent retries the link later.
++    if (h == INVALID_HANDLE_VALUE) {
++        DWORD err = inst->Win32.GetLastError();
++        if (err == 233 || err == 231) {
++            DBG(inst, "SMB link: pipe busy (wedged instance)");
++        }
++        return FALSE;
++    }
+     *out_pipe = h;
+     return TRUE;
+ }
