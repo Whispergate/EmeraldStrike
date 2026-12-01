@@ -111,6 +111,8 @@ MOCK_CMD_SCHEMAS = {
     # W-D2: rportfwd pair (CS 4-field schema; _local relays agent-side)
     "rportfwd": [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")],
     "rportfwd_local": [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")],
+    # W-D3: dllinject (reflective DLL, migrate-blob delivery)
+    "dllinject": [("pid", "int32"), ("dll_data", "b64")],
 }
 
 

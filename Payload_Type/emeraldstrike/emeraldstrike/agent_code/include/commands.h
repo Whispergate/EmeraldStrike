@@ -80,3 +80,6 @@ VOID cmd_token_store(PINSTANCE inst, PPARSER args, PPACKAGE response);
 // called by make_token/steal_token when they are compiled in together
 int  token_store_add(PINSTANCE inst, HANDLE token, DWORD pid);
 #endif
+#ifdef INCLUDE_CMD_DLLINJECT
+VOID cmd_dllinject(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif

@@ -726,3 +726,5 @@ _CMD_SCHEMAS["rev2self"] = []
 _CMD_SCHEMAS["getprivs"] = []
 # W-D2: rportfwd_local - agent-side onward relay (CS rportfwd_local semantics)
 _CMD_SCHEMAS["rportfwd_local"] = [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")]
+# W-D3: dllinject - reflective DLL into a target pid (migrate-blob generalization)
+_CMD_SCHEMAS["dllinject"] = [("pid", "int32"), ("dll_data", "b64")]

@@ -115,6 +115,10 @@ VOID register_commands(PINSTANCE inst) {
 #ifdef INCLUDE_CMD_RPORTFWD_LOCAL
     _register(XSTR("rportfwd_local"), cmd_rportfwd_local);
 #endif
+// W-D3: reflective DLL injection (migrate-blob generalization)
+#ifdef INCLUDE_CMD_DLLINJECT
+    _register(XSTR("dllinject"), cmd_dllinject);
+#endif
 }
 
 VOID dispatch_command(PINSTANCE inst, const char* cmd_name, BYTE* args, DWORD args_len,
