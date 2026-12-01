@@ -1,4 +1,4 @@
-__pycache__/
+__pycache__/*
 .DS_Store
 main
 .idea
@@ -43,6 +43,8 @@ mythic_go_services.bin
 *.bin
 *.out
 *.app
+*.dll
+*.map
 
 # Build directories
 build/
@@ -293,3 +295,4 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 documentation-payload/research
+docs/*
