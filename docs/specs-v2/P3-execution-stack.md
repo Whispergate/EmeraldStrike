@@ -77,22 +77,38 @@ bof_pack conventions already live there).
   returns the v2 BEACON_INFO (allocatedMemory from the ud handoff);
   syscalls/BeaconGate/spawn+inject resolve to failure stubs in P3.
 
-### execute_assembly (CLR)
+### execute_assembly (CLR) - DUAL MODE (user decision, 2026-11-30)
 
-- In-process, disposable-AppDomain model (Apollo inline_assembly
-  pattern) using the embedded CLR bootstrap (fork_and_run) as the P3
-  primary; the sacrificial-process donut path stays a P4/P5 option
-  (needs a dotnet build step in the container image - not available
-  there today).
-- Flow: register_file/register_assembly store the assembly bytes
-  (Mythic RPC file fetch on the agent side is P5 container work; P3
-  gates against bytes delivered in the task payload directly).
-- Host: mscoree!CLRCreateInstance -> ICLRRuntimeHost->Start ->
-  AppDomain setup via ICorRuntimeHost (disposable domain), Console
-  SetOut/SetError redirection into the response buffer, Assembly.Load,
-  EntryPoint.Invoke with parsed args, domain unload.
-- All COM interfaces via PEB-resolved mscoree (LoadLibraryA is fine:
-  the mapped path is alignment-fixed and live-proven).
+The operator chooses per task via the existing `fork_and_run_int` wire
+param - both modes are first-class W-C deliverables:
+
+- `fork_and_run_int = 0` -> IN-PROCESS host (mode A):
+  mscoree -> CLRCreateInstance -> GetRuntime v4.0.30319 ->
+  ICLRRuntimeHost Start -> disposable AppDomain via ICorRuntimeHost ->
+  AppDomain.Load(SAFEARRAY bytes) -> _Assembly::get_EntryPoint ->
+  _MethodInfo::Invoke(null, SAFEARRAY of BSTR args) -> domain Unload.
+  Console capture: SetStdHandle pipe pair around the Invoke (the CLR
+  routes Console.Out through the process stdout handle). All COM/CLR
+  interfaces hand-rolled vtable typedefs; layouts verified against the
+  SDK headers, never from memory. Clean error (no crash) when the CLR
+  is absent.
+- `fork_and_run_int = 1` -> FORK-AND-RUN (mode B, Apollo model):
+  the builder compiles an ExecuteAssembly-style stub (agent-side
+  sources), donut-packs it, embeds it via CLR_BOOTSTRAP_BYTES; the agent
+  spawns a sacrificial process (spawnto config), injects the stub, and
+  talks to it over a named pipe (pipe_name UUID): assembly bytes + args
+  in, console output out. Mode B needs the builder-side donut + stub
+  build machinery (dotnet build in the build environment) - gated
+  separately from mode A.
+
+Wire (unchanged): fork_and_run_int:int32 -> assembly_data:b64 ->
+arguments:string. Both modes report through the same task response.
+
+Flow: register_file/register_assembly store the assembly bytes
+(Mythic RPC file fetch on the agent side is P5 container work; P3
+gates against bytes delivered in the task payload directly).
+All COM interfaces via PEB-resolved mscoree (LoadLibraryA is fine:
+the mapped path is alignment-fixed and live-proven).
 
 ### Registry (serialize the appends!)
 
@@ -117,3 +133,51 @@ register_* + registry).
   registry. Gate G3 with a locally built Rubeus (needs .NET on the
   build host, NOT the container - build the assembly out-of-band, feed
   bytes to the gate).
+- W-D: CS-parity command wave (user request, 2026-12-01, semantics
+  frozen from the CS 4.x user guide "Running Commands"). Serialized
+  sub-waves, same shared-registry rule:
+  - W-D1 (ports): token commands (make_token, steal_token, rev2self,
+    getprivs, token_store) from v1-reference sources + argue upgraded
+    to CS per-program semantics. Gate G-D1: live token cycle against
+    the mock (steal -> getuid shows new user -> rev2self restores).
+  - W-D2 (pivoting): rportfwd + rportfwd_local (CS schema:
+    action|bind_port|forward_host|forward_port; v1 rpfwd.cc is the
+    base, schema extended). Gate G-D2: bind on the detonation VM,
+    forward to mock port, curl through it.
+  - W-D3 (injection): dllinject (pid, dll_data b64) - a migrate-blob
+    generalization: [RDI bootstrap][16-byte LE descriptor with
+    dll_size of the TARGET dll][XOR PE] -> VirtualAllocEx RW ->
+    WriteProcessMemory -> RX flip -> CreateRemoteThread. Gate G-D3:
+    inject a MessageBox-class test DLL into a sacrificial process.
+  - W-D4 (housekeeping): beacon_gate (action string: enable|disable,
+    toggles INSTANCE state consumed by the BeaconGate machinery when
+    it lands; the toggle + status echo ship now), checkin (empty
+    schema; forces an immediate callback cycle - sets a force-checkin
+    flag the main loop honors, response confirms), data-store
+    (action|item_name|item_type|item_data: bof|dotnet|file items in
+    an agent-side table, list/unload/load; inline_execute and
+    execute_assembly resolve by NAME against the store first).
+    Gate G-D4: data-store load a BOF -> inline-execute by name.
+
+## W-D frozen wire schemas (translator + mock must match exactly)
+
+- argue:        [("command","string"),("fake_args","string")]
+                 (CS: fake_args empty = remove entry; both empty = list;
+                 the table is consulted by process-spawning commands)
+- beacon_gate:  [("action","string")]
+- checkin:      []
+- data_store:   [("action","string"),("item_name","string"),
+                 ("item_type","string"),("item_data","b64")]
+- dllinject:    [("pid","int32"),("dll_data","b64")]
+- rportfwd:     [("action","string"),("bind_port","int32"),
+                 ("forward_host","string"),("forward_port","int32")]
+- rportfwd_local: same as rportfwd
+- token commands (already frozen in translator, unchanged):
+  make_token(domain,username,password), steal_token(pid),
+  rev2self(), getprivs(), token_store(action,id)
+
+execute_assembly CS semantics (user-supplied CS user guide): the
+command "loads the CLR in a temporary process and loads the assembly
+into it" - i.e. fork-and-run with token inheritance is the CS-parity
+default (mode B); the in-process mode (fork_and_run_int=0) remains the
+operator-selectable alternative (mode A).
