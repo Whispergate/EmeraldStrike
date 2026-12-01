@@ -161,6 +161,33 @@ register_* + registry).
 
 ## W-D frozen wire schemas (translator + mock must match exactly)
 
+## Live gate results (2026-12-01, local detonation + mock)
+
+- G-D1 PASS: make_token (TESTLAB\bob impersonation), rev2self,
+  getprivs (privilege list), token_store (add + list with username
+  resolution).
+- G-D2 PASS: rportfwd_local - curl through target-bound 8181 ->
+  agent-side relay -> mock :8080 -> /status JSON returned. The C2-relay
+  rportfwd variant shares the engine; its Mythic-side onward-connect
+  counterpart is not simulated by the mock - deferred to real-Mythic T2.
+  BUG FOUND+FIXED: rpfwd_poll's early return starved the relay pump.
+- G-D3 PASS: dllinject of a mingw proof DLL into sleepveh (12800 B,
+  migrate-blob delivery; DllMain wrote the marker file in the target).
+  BUG FOUND+FIXED: the RDI bootstrap's import-by-name resolution read
+  IMAGE_IMPORT_BY_NAME from the dependent module (should be the
+  importing image) and included the 2-byte Hint - every name import
+  resolved NULL and the loaded DLL's first API call jumped to 0x0.
+  Latent because the -nostdlib agent DLL has an empty IAT; any
+  third-party DLL via dllinject hit it.
+- G-D4 PASS: data-store load/list/unload roundtrip ("probecoff [bof]
+  34b"), beacon_gate enable, checkin (force-checkin response).
+- G3 PASS: execute_assembly in-process (fork_and_run_int=0) - a
+  csc-built .NET 4 gate assembly ran inside the harness and its full
+  Console output (args + G3_OK) streamed back through the task
+  response via the pipe reader + flush shim. The fork-and-run mode
+  (mode B) needs the builder-embedded CLR bootstrap stub - deferred
+  to the real-Mythic T2 round.
+
 - argue:        [("command","string"),("fake_args","string")]
                  (CS: fake_args empty = remove entry; both empty = list;
                  the table is consulted by process-spawning commands)
