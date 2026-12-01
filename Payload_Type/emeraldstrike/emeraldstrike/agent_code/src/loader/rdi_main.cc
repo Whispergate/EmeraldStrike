@@ -655,19 +655,26 @@ extern "C" void rdi_main(unsigned char* base) {
                         /* Import by ordinal. */
                         fn = rdi_find_export_ordinal((u64)dep, (u16)(thunk & 0xFFFFull));
                     } else {
-                        /* Import by name: the name lives at name_rva in the
-                         * DEPENDENT module; copy to a stack buffer (transient),
-                         * hash it, resolve via our own export-dir walk, with
-                         * GetProcAddress as fallback only. */
+                        /* Import by name: the IMAGE_IMPORT_BY_NAME (Hint u16 +
+                         * name) lives in the IMPORTING image at the low-32
+                         * RVA carried by the thunk - NOT in the dependent
+                         * module. Found by the W-D3 dllinject gate: reading it
+                         * from dep+ rva produced garbage names, so every name
+                         * import resolved NULL and the loaded DLL's first API
+                         * call jumped to 0x0. The -nostdlib agent DLL has an
+                         * empty IAT, which is why G5 never hit this. */
                         u32 fn_name_rva = (u32)(thunk & 0xFFFFFFFFull);
+                        if (fn_name_rva + 2u >= size_of_image) { fn = 0; }
+                        else {
                         char fname[256];
                         u32 fl = 0;
-                        const u8* fp = (const u8*)dep + fn_name_rva;
+                        const u8* fp = img + fn_name_rva + 2u;  /* skip the Hint */
                         while (fl < 255 && fp[fl]) { fname[fl] = (char)fp[fl]; fl++; }
                         fname[fl] = 0;
                         if (fl) {
                             fn = rdi_find_export((u64)dep, hsh(fname));
                             if (!fn) fn = pGetProcAddress(dep, fname);
+                        }
                         }
                     }
                     /* Write the resolved pointer into the IAT slot. */

@@ -366,8 +366,10 @@ VOID rpfwd_poll(PINSTANCE inst) {
     tv.tv_usec = 0;
 
     int sel = ctx->pSelect(0, &rfds, NULL, NULL, &tv);
-    if (sel <= 0) return;
-
+    // NOTE: no early return here on sel <= 0 - the rportfwd_local relay
+    // pump below must run EVERY poll (the onward peer's data does not
+    // depend on the client sockets being readable)
+    if (sel > 0) {
     for (int j = 0; j < active_count; j++) {
         UINT_PTR sock = ctx->conns[conn_indices[j]].sock;
         BOOL readable = FALSE;
@@ -405,6 +407,7 @@ VOID rpfwd_poll(PINSTANCE inst) {
             _queue_upstream(inst, ctx, sid, NULL, 0, TRUE);
         }
     }
+    } // end if (sel > 0)
 
     // -- rportfwd_local relay -> client pump (separate select pass) --
     {
