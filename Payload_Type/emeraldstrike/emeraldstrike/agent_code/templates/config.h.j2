@@ -36,6 +36,13 @@ static const unsigned char CONFIG_BYTES[] = { {{ config_hex }} };
 #define INCLUDE_RPFWD
 #endif
 #endif
+// W-D2: rportfwd_local (agent-side onward relay; no C2 data plane)
+// #define INCLUDE_CMD_RPORTFWD_LOCAL
+#ifdef INCLUDE_CMD_RPORTFWD_LOCAL
+#ifndef INCLUDE_RPFWD
+#define INCLUDE_RPFWD
+#endif
+#endif
 
 // Evasion options - stamped by builder
 {{ evasion_defines }}

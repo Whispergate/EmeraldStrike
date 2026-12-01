@@ -26,6 +26,9 @@
 #define TLV_TYPE_PROCNAME      0x18   // checkin process name
 #define TLV_TYPE_OS_INFO       0x19   // checkin os (absent -> translator hardcodes "Windows")
 #define TLV_TYPE_DELEGATES     0x1B   // P2P (LINK_ADD/MSG/REMOVE piggyback)
+#define TLV_TYPE_RPFWD         0x21   // rportfwd relay (upstream queue / downstream data)
+                                     // entry wire: [count:4B BE] per entry
+                                     // [server_id:4B BE][exit:1B][len:4B BE][data]
 
 // Delegate action bytes (SMB P2P) — v1 translator silently dropped
 // TLV_DELEGATES; v2 implements it (P1b).

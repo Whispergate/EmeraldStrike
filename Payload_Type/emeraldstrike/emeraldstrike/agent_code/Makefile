@@ -16,7 +16,7 @@ CFLAGS += -fno-builtin -fno-stack-protector $(DEFINES)
 # Force .reloc emission - reflective loaders crash without it.
 RELOC_ANCHOR := -Wl,--dynamicbase,--export-all-symbols
 
-SRC := $(wildcard src/core/*.cc) $(wildcard src/transport/*.cc) $(wildcard src/commands/*.cc) $(wildcard src/evasion/*.cc) $(wildcard src/bof/*.cc)
+SRC := $(wildcard src/core/*.cc) $(wildcard src/transport/*.cc) $(wildcard src/commands/*.cc) $(wildcard src/evasion/*.cc) $(wildcard src/bof/*.cc) $(wildcard src/pivot/*.cc)
 OBJS := $(addprefix bin/obj/,$(notdir $(SRC:%.cc=%.obj)))
 
 # Detect mingw-w64 C++ headers for cross-compilation

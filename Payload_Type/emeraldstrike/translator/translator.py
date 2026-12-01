@@ -302,7 +302,7 @@ _CMD_SCHEMAS = {
     "argue":             [("command", "string"), ("fake_args", "string")],
     "token_store":       [("action", "string"), ("id", "int32")],
     "socks":             [("action", "string")],
-    "rportfwd":          [("action", "string"), ("bind_port", "int32")],
+    "rportfwd":          [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")],
 }
 # P1b B3: explicit wire schema for shinject (pid -> shellcode_data -> technique;
 # technique "" = build default apc). Appended OUTSIDE the dict literal so this is
@@ -724,3 +724,5 @@ class EmeraldStrikeTranslator(TranslationContainer):
 # W-D1 CS-parity: rev2self/getprivs carry no arguments
 _CMD_SCHEMAS["rev2self"] = []
 _CMD_SCHEMAS["getprivs"] = []
+# W-D2: rportfwd_local - agent-side onward relay (CS rportfwd_local semantics)
+_CMD_SCHEMAS["rportfwd_local"] = [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")]

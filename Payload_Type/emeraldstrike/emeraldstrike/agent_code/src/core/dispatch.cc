@@ -12,6 +12,11 @@
 #include "commands.h"
 #include "common.h"
 
+// W-D2: rportfwd handler prototypes (both commands share the rpfwd engine)
+#if defined(INCLUDE_CMD_RPORTFWD) || defined(INCLUDE_CMD_RPORTFWD_LOCAL)
+#include "rpfwd.h"
+#endif
+
 #define MAX_COMMANDS 64   // v1 lesson: a silent cap drops registrations past it
 
 typedef VOID (*COMMAND_HANDLER)(PINSTANCE inst, PPARSER args, PPACKAGE response);
@@ -101,6 +106,14 @@ VOID register_commands(PINSTANCE inst) {
 #endif
 #ifdef INCLUDE_CMD_TOKEN_STORE
     _register(XSTR("token_store"), cmd_token_store);
+#endif
+// W-D2: rportfwd (C2 relay, Mythic-side onward connect) +
+// rportfwd_local (agent-side onward relay, no C2 data)
+#ifdef INCLUDE_CMD_RPORTFWD
+    _register(XSTR("rportfwd"), cmd_rportfwd);
+#endif
+#ifdef INCLUDE_CMD_RPORTFWD_LOCAL
+    _register(XSTR("rportfwd_local"), cmd_rportfwd_local);
 #endif
 }
 
