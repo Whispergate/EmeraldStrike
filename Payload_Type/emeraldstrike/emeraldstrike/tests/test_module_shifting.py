@@ -9,7 +9,7 @@ import pytest
 
 AGENT_CODE = os.path.join(os.path.dirname(__file__), "..", "agent_code")
 AGENT_FUNCS = os.path.join(os.path.dirname(__file__), "..", "agent_functions")
-ESBUILD = os.path.join(AGENT_CODE, "esbuild.py")
+ESBUILD = os.path.join(os.path.dirname(__file__), "..", "build", "esbuild.py")
 
 def read(relpath):
     with open(os.path.join(AGENT_CODE, relpath), "r", encoding="utf-8", errors="replace") as f:
@@ -105,7 +105,7 @@ class TestModuleStompShiftImpl:
         assert '"call %7' in self.src
 
     def test_restore_runs_before_both_exit_paths(self):
-        main = read("src/main.cc")
+        main = read("src/core/main.cc")
         # restore must precede both exit calls INSIDE the exit-command block.
         # (A global first-occurrence comparison is wrong: the checkin-failure
         # path also calls ExitProcess, earlier in the file, and legitimately
