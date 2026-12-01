@@ -728,3 +728,7 @@ _CMD_SCHEMAS["getprivs"] = []
 _CMD_SCHEMAS["rportfwd_local"] = [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")]
 # W-D3: dllinject - reflective DLL into a target pid (migrate-blob generalization)
 _CMD_SCHEMAS["dllinject"] = [("pid", "int32"), ("dll_data", "b64")]
+# W-D4: CS housekeeping - beacon_gate toggle, forced checkin, data-store
+_CMD_SCHEMAS["beacon_gate"] = [("action", "string")]
+_CMD_SCHEMAS["checkin"] = []
+_CMD_SCHEMAS["data_store"] = [("action", "string"), ("item_name", "string"), ("item_type", "string"), ("item_data", "b64")]

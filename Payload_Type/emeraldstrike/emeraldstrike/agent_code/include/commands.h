@@ -83,3 +83,15 @@ int  token_store_add(PINSTANCE inst, HANDLE token, DWORD pid);
 #ifdef INCLUDE_CMD_DLLINJECT
 VOID cmd_dllinject(PINSTANCE inst, PPARSER args, PPACKAGE response);
 #endif
+// W-D4 CS-parity housekeeping
+#ifdef INCLUDE_CMD_BEACON_GATE
+VOID cmd_beacon_gate(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_CHECKIN
+VOID cmd_checkin(PINSTANCE inst, PPARSER args, PPACKAGE response);
+#endif
+#ifdef INCLUDE_CMD_DATA_STORE
+VOID cmd_data_store(PINSTANCE inst, PPARSER args, PPACKAGE response);
+// consult API: inline_execute/execute_assembly resolve stored items by name
+BYTE* es_store_get(PINSTANCE inst, const char* name, DWORD* out_len);
+#endif

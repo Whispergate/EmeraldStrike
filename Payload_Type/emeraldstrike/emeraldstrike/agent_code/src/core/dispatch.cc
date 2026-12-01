@@ -119,6 +119,16 @@ VOID register_commands(PINSTANCE inst) {
 #ifdef INCLUDE_CMD_DLLINJECT
     _register(XSTR("dllinject"), cmd_dllinject);
 #endif
+// W-D4: CS housekeeping
+#ifdef INCLUDE_CMD_BEACON_GATE
+    _register(XSTR("beacon_gate"), cmd_beacon_gate);
+#endif
+#ifdef INCLUDE_CMD_CHECKIN
+    _register(XSTR("checkin"), cmd_checkin);
+#endif
+#ifdef INCLUDE_CMD_DATA_STORE
+    _register(XSTR("data_store"), cmd_data_store);
+#endif
 }
 
 VOID dispatch_command(PINSTANCE inst, const char* cmd_name, BYTE* args, DWORD args_len,

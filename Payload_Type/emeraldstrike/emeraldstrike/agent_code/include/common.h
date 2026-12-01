@@ -432,6 +432,24 @@ typedef struct _INSTANCE {
     // Token ops (make_token/steal_token/rev2self)
     HANDLE ImpersonationToken;
 
+    // W-D4: beacon_gate runtime toggle (consumed by the BeaconGate
+    // machinery when it lands; the command ships the toggle now)
+    BOOL   BeaconGateEnabled;
+
+    // W-D4: checkin - force an immediate callback cycle (skip next sleep)
+    BOOL   ForceCheckin;
+
+    // W-D4: data-store (CS data-store: bof|dotnet|file items; consulted
+    // by inline_execute/execute_assembly name resolution)
+#define ES_STORE_MAX_ITEMS 16
+    struct _ES_STORE_ITEM {
+        char   name[64];
+        char   type[16];   // "bof" | "dotnet" | "file"
+        BYTE*  data;
+        DWORD  data_len;
+        BOOL   used;
+    } StoreItems[ES_STORE_MAX_ITEMS];
+
     // Token store (token_store command): 8-slot persistent token cache
 #define ES_TOKEN_STORE_SLOTS 8
     struct _ES_TOKEN_ENTRY {

@@ -1407,6 +1407,12 @@ VOID agent_main(PINSTANCE inst) {
 
         if (tasks) es_free(inst, tasks);
 
+        // W-D4: checkin - skip the sleep once and immediately re-poll
+        if (inst->ForceCheckin) {
+            inst->ForceCheckin = FALSE;
+            continue;
+        }
+
         // Alertable idle: SleepEx(interval + jitter, TRUE) — see core/sleep.cc.
         do_sleep(inst, inst->Config.sleep_ms);
     }

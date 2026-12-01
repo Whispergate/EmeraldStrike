@@ -113,6 +113,10 @@ MOCK_CMD_SCHEMAS = {
     "rportfwd_local": [("action", "string"), ("bind_port", "int32"), ("forward_host", "string"), ("forward_port", "int32")],
     # W-D3: dllinject (reflective DLL, migrate-blob delivery)
     "dllinject": [("pid", "int32"), ("dll_data", "b64")],
+    # W-D4: CS housekeeping (beacon_gate toggle / forced checkin / data-store)
+    "beacon_gate": [("action", "string")],
+    "checkin": [],
+    "data_store": [("action", "string"), ("item_name", "string"), ("item_type", "string"), ("item_data", "b64")],
 }
 
 
