@@ -40,4 +40,9 @@ HANDLE inject_cascade(PINSTANCE inst, HANDLE hProcess, HANDLE hInitialThread, BY
 // suspended initial thread
 HANDLE inject_hellshall(PINSTANCE inst, HANDLE hProcess, BYTE* shellcode, DWORD sc_len, DWORD* step, BOOL via_early_bird);
 
+// ─── P4-D: pid-targeting convenience wrappers (v1 API; implemented in
+// injection.cc — open the pid, dispatch the build technique, close up) ───
+BOOL inject_shellcode(PINSTANCE inst, DWORD pid, BYTE* shellcode, DWORD sc_len, DWORD* step);
+HANDLE inject_shellcode_into(PINSTANCE inst, HANDLE hProcess, HANDLE hInitialThread, BYTE* shellcode, DWORD sc_len, DWORD* step);
+
 #endif // EMERALDSTRIKE_INJECTION_H

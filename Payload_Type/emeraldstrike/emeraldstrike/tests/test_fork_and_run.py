@@ -304,7 +304,7 @@ class TestBuilderIntegration:
         # through the shared renderer
         path = os.path.join(AGENT_FUNCS, "builder.py")
         content = open(path).read()
-        esb = open(os.path.join(AGENT_CODE, "esbuild.py")).read()
+        esb = open(os.path.join(PAYLOAD_DIR, "build", "esbuild.py")).read()
         assert "clr_bootstrap_define" in content
         assert "bof_bootstrap_define" in content
         assert "clr_bootstrap_define: str" in esb

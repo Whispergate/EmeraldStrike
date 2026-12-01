@@ -17,7 +17,7 @@
 #include "rpfwd.h"
 #endif
 
-#define MAX_COMMANDS 64   // v1 lesson: a silent cap drops registrations past it
+#define MAX_COMMANDS 128   // v1 lesson: a silent cap drops registrations past it
 
 typedef VOID (*COMMAND_HANDLER)(PINSTANCE inst, PPARSER args, PPACKAGE response);
 
@@ -132,6 +132,139 @@ VOID register_commands(PINSTANCE inst) {
 // W-C: execute_assembly (dual-mode CLR execution)
 #ifdef INCLUDE_CMD_EXECUTE_ASSEMBLY
     _register(XSTR("execute_assembly"), cmd_execute_assembly);
+#endif
+// ── P4-D batch 1: file/process/enum commands (ported from v1) ──────────────
+#ifdef INCLUDE_CMD_PWD
+    _register(XSTR("pwd"), cmd_pwd);
+#endif
+#ifdef INCLUDE_CMD_WHOAMI
+    _register(XSTR("whoami"), cmd_whoami);
+#endif
+#ifdef INCLUDE_CMD_KILL
+    _register(XSTR("kill"), cmd_kill);
+#endif
+#ifdef INCLUDE_CMD_CP
+    _register(XSTR("cp"), cmd_cp);
+#endif
+#ifdef INCLUDE_CMD_MV
+    _register(XSTR("mv"), cmd_mv);
+#endif
+#ifdef INCLUDE_CMD_RM
+    _register(XSTR("rm"), cmd_rm);
+#endif
+#ifdef INCLUDE_CMD_MKDIR
+    _register(XSTR("mkdir"), cmd_mkdir);
+#endif
+#ifdef INCLUDE_CMD_INJECT
+    _register(XSTR("inject"), cmd_inject);
+#endif
+#ifdef INCLUDE_CMD_CONFIG
+    _register(XSTR("config"), cmd_config);
+#endif
+#ifdef INCLUDE_CMD_SPAWNTO_X64
+    _register(XSTR("spawnto_x64"), cmd_spawnto_x64);
+#endif
+#ifdef INCLUDE_CMD_SPAWNTO_X86
+    _register(XSTR("spawnto_x86"), cmd_spawnto_x86);
+#endif
+#ifdef INCLUDE_CMD_SPAWN
+    _register(XSTR("spawn"), cmd_spawn);
+#endif
+#ifdef INCLUDE_CMD_RUN
+    _register(XSTR("run"), cmd_run);
+#endif
+#ifdef INCLUDE_CMD_EXECUTE
+    _register(XSTR("execute"), cmd_execute);
+#endif
+#ifdef INCLUDE_CMD_PPID
+    _register(XSTR("ppid"), cmd_ppid);
+#endif
+#ifdef INCLUDE_CMD_BLOCKDLLS
+    _register(XSTR("blockdlls"), cmd_blockdlls);
+#endif
+#ifdef INCLUDE_CMD_ENV
+    _register(XSTR("env"), cmd_env);
+#endif
+#ifdef INCLUDE_CMD_DRIVERS
+    _register(XSTR("drivers"), cmd_drivers);
+#endif
+#ifdef INCLUDE_CMD_TASKS
+    _register(XSTR("tasks"), cmd_tasks);
+#endif
+#ifdef INCLUDE_CMD_SERVICES
+    _register(XSTR("services"), cmd_services);
+#endif
+#ifdef INCLUDE_CMD_SOFTWARE
+    _register(XSTR("software"), cmd_software);
+#endif
+#ifdef INCLUDE_CMD_NETSTAT
+    _register(XSTR("netstat"), cmd_netstat);
+#endif
+#ifdef INCLUDE_CMD_ARP
+    _register(XSTR("arp"), cmd_arp);
+#endif
+#ifdef INCLUDE_CMD_ROUTE
+    _register(XSTR("route"), cmd_route);
+#endif
+#ifdef INCLUDE_CMD_LOCALGROUP
+    _register(XSTR("localgroup"), cmd_localgroup);
+#endif
+#ifdef INCLUDE_CMD_SHARE
+    _register(XSTR("share"), cmd_share);
+#endif
+#ifdef INCLUDE_CMD_DOMAININFO
+    _register(XSTR("domaininfo"), cmd_domaininfo);
+#endif
+#ifdef INCLUDE_CMD_UAC
+    _register(XSTR("uac"), cmd_uac);
+#endif
+#ifdef INCLUDE_CMD_WINDOWLIST
+    _register(XSTR("windowlist"), cmd_windowlist);
+#endif
+#ifdef INCLUDE_CMD_UPTIME
+    _register(XSTR("uptime"), cmd_uptime);
+#endif
+#ifdef INCLUDE_CMD_QUSER
+    _register(XSTR("quser"), cmd_quser);
+#endif
+#ifdef INCLUDE_CMD_FIND
+    _register(XSTR("find"), cmd_find);
+#endif
+#ifdef INCLUDE_CMD_GREP
+    _register(XSTR("grep"), cmd_grep);
+#endif
+#ifdef INCLUDE_CMD_TREE
+    _register(XSTR("tree"), cmd_tree);
+#endif
+#ifdef INCLUDE_CMD_STAT
+    _register(XSTR("stat"), cmd_stat);
+#endif
+#ifdef INCLUDE_CMD_TIMESTOMP
+    _register(XSTR("timestomp"), cmd_timestomp);
+#endif
+#ifdef INCLUDE_CMD_WGET
+    _register(XSTR("wget"), cmd_wget);
+#endif
+#ifdef INCLUDE_CMD_PSGREP
+    _register(XSTR("psgrep"), cmd_psgrep);
+#endif
+#ifdef INCLUDE_CMD_PROCINFO
+    _register(XSTR("procinfo"), cmd_procinfo);
+#endif
+#ifdef INCLUDE_CMD_CLIPBOARD
+    _register(XSTR("clipboard"), cmd_clipboard);
+#endif
+#ifdef INCLUDE_CMD_PING
+    _register(XSTR("ping"), cmd_ping);
+#endif
+#ifdef INCLUDE_CMD_DNS
+    _register(XSTR("dns"), cmd_dns);
+#endif
+#ifdef INCLUDE_CMD_PORTSCAN
+    _register(XSTR("portscan"), cmd_portscan);
+#endif
+#ifdef INCLUDE_CMD_CURL
+    _register(XSTR("curl"), cmd_curl);
 #endif
 }
 

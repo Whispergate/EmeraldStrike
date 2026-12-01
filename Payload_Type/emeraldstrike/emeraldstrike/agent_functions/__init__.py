@@ -23,3 +23,35 @@ from .config import ConfigCommand
 from .spawnto_x64 import SpawntoX64Command
 from .spawnto_x86 import SpawntoX86Command
 from .spawn import SpawnCommand
+from .arp import ArpArguments, ArpCommand
+from .blockdlls import BlockdllsArguments, BlockdllsCommand
+from .clipboard import ClipboardArguments, ClipboardCommand
+from .curl import CurlArguments, CurlCommand
+from .dns import DnsArguments, DnsCommand
+from .domaininfo import DomaininfoArguments, DomaininfoCommand
+from .drivers import DriversArguments, DriversCommand
+from .env import EnvArguments, EnvCommand
+from .find import FindArguments, FindCommand
+from .grep import GrepArguments, GrepCommand
+from .localgroup import LocalgroupArguments, LocalgroupCommand
+from .netstat import NetstatArguments, NetstatCommand
+from .ping import PingArguments, PingCommand
+from .portscan import PortscanArguments, PortscanCommand
+from .procinfo import ProcinfoArguments, ProcinfoCommand
+from .psgrep import PsgrepArguments, PsgrepCommand
+from .quser import QuserArguments, QuserCommand
+from .route import RouteArguments, RouteCommand
+from .run import RunArguments, RunCommand
+from .execute import ExecuteArguments, ExecuteCommand
+from .services import ServicesArguments, ServicesCommand
+from .share import ShareArguments, ShareCommand
+from .software import SoftwareArguments, SoftwareCommand
+from .stat import StatArguments, StatCommand
+from .tasks import TasksArguments, TasksCommand
+from .timestomp import TimestompArguments, TimestompCommand
+from .tree import TreeArguments, TreeCommand
+from .uac import UacArguments, UacCommand
+from .uptime import UptimeArguments, UptimeCommand
+from .wget import WgetArguments, WgetCommand
+from .windowlist import WindowlistArguments, WindowlistCommand
+from .ppid import PpidArguments, PpidCommand
