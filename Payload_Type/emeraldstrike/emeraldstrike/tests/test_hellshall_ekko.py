@@ -8,7 +8,8 @@ import pytest
 
 AGENT_CODE = os.path.join(os.path.dirname(__file__), "..", "agent_code")
 AGENT_FUNCS = os.path.join(os.path.dirname(__file__), "..", "agent_functions")
-ESBUILD = os.path.join(AGENT_CODE, "esbuild.py")
+# v2: the shared build renderer lives in build/, not agent_code/
+ESBUILD = os.path.join(os.path.dirname(__file__), "..", "build", "esbuild.py")
 
 def read(relpath):
     with open(os.path.join(AGENT_CODE, relpath), "r", encoding="utf-8", errors="replace") as f:
@@ -151,7 +152,10 @@ class TestHellsHallImpl:
 class TestEkkoSleep:
     @pytest.fixture(autouse=True)
     def load(self):
-        self.src = read("src/evasion/sleep.cc")
+        # v2: Ekko engine lives in the sleep-mask module; the dwell dispatch
+        # (jitter + SLEEP_MASK_TYPE routing) is src/core/sleep.cc
+        self.src = read("src/evasion/sleep_masks.cc")
+        self.dispatch = read("src/core/sleep.cc")
 
     def test_ekko_ifdef(self):
         assert "#if SLEEP_MASK_TYPE == MASK_EKKO" in self.src
@@ -229,8 +233,8 @@ class TestEkkoSleep:
         assert "__rdtsc" in self.src
 
     def test_ekko_disabled_fallback(self):
-        # When not MASK_EKKO, should fall back
-        assert "sleep_mask_default(inst, ms)" in self.src
+        # v2: the SLEEP_MASK_TYPE fallback dispatch lives in src/core/sleep.cc
+        assert "sleep_mask_default(inst, ms)" in self.dispatch
 
 
 # ─── Injection Integration ───
@@ -263,12 +267,14 @@ class TestInjectionHellsHall:
         assert "inject_hellshall(inst" in self.dispatch
 
     def test_techniques_split(self):
-        # one translation unit per technique, each gated to its own
-        # INJECTION_TECHNIQUE value
+        # one translation unit per technique; the compile-time gate
+        # (#if INJECTION_TECHNIQUE == INJECT_<TECH>) lives in the dispatcher
+        # (src/evasion/injection.cc), each TU exposes inject_<tech>()
         for tech in ("crt", "apc", "section", "custom", "cascade"):
             s = read(f"src/evasion/injection_{tech}.cc")
-            assert f"INJECTION_TECHNIQUE == INJECT_{tech.upper()}" in s
-            assert f"injection_{tech}.cc" in read("src/evasion/injection.cc")
+            assert f"HANDLE inject_{tech}(" in s
+            assert f"INJECTION_TECHNIQUE == INJECT_{tech.upper()}" in self.dispatch
+            assert f"inject_{tech}(" in self.dispatch
         assert "INJECT_CUSTOM" in read("include/evasion/injection.h")
         assert "INJECT_APC" in read("include/evasion/injection.h")
 
@@ -351,13 +357,15 @@ class TestBuilder:
 class TestMainCC:
     @pytest.fixture(autouse=True)
     def load(self):
-        self.src = read("src/main.cc")
+        # v2: main.cc lives in src/core/
+        self.src = read("src/core/main.cc")
 
     def test_hellshall_init_call(self):
         assert "hellshall_init(inst)" in self.src
 
     def test_ifdef_guard(self):
-        assert "#ifdef INCLUDE_EVASION_HELLSHALL" in self.src
+        # v2: main.cc guards the init with defined() (x64 + define), not #ifdef
+        assert "#if defined(INCLUDE_EVASION_HELLSHALL) && defined(_WIN64)" in self.src
 
 
 # ─── Hash resolution option ───

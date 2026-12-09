@@ -14,6 +14,13 @@ AGENT_FUNCS = ROOT / "agent_functions"
 BOF_DIR = ROOT / "bof_files"
 SRC = AGENT_CODE / "src"
 INC = AGENT_CODE / "include"
+# v2 layout: core/pivot/evasion subpackages under src/, renderer in build/
+MAIN_CC = SRC / "core" / "main.cc"
+DISPATCH_CC = SRC / "core" / "dispatch.cc"
+SLEEP_CC = SRC / "core" / "sleep.cc"
+RPFWD_CC = SRC / "pivot" / "rpfwd.cc"
+ESBUILD = ROOT / "build" / "esbuild.py"
+TRANSLATOR = ROOT.parent / "translator" / "translator.py"
 
 
 # ── BOF Migration ──
@@ -191,7 +198,7 @@ def test_builder_has_guardrail_parameters():
 def test_builder_stamps_guardrail_defines():
     """Guardrail defines moved to the shared renderer (esbuild.py). The Mythic
     builder and the standalone CLI both emit them from there."""
-    esb = (ROOT / "agent_code" / "esbuild.py").read_text()
+    esb = ESBUILD.read_text()
     assert "INCLUDE_GUARDRAIL" in esb, "esbuild.py does not emit INCLUDE_GUARDRAIL defines"
 
 
@@ -204,7 +211,7 @@ def test_pre_sleep_in_config_blob():
 # ── Kill-date Enforcement ──
 
 def test_killdate_checked_in_main_loop():
-    content = (SRC / "main.cc").read_text()
+    content = MAIN_CC.read_text()
     # Must check killdate inside the while(inst->Running) loop
     assert "killdate" in content.lower()
     assert "GetSystemTime" in content, "main.cc should use GetSystemTime for kill-date check"
@@ -214,14 +221,14 @@ def test_killdate_checked_in_main_loop():
 
 
 def test_pre_sleep_parsed_in_config():
-    content = (SRC / "main.cc").read_text()
+    content = MAIN_CC.read_text()
     assert "pre_sleep_seconds" in content, "main.cc should parse pre_sleep_seconds from config blob"
 
 
 # ── Guardrails Call Site ──
 
 def test_guardrails_called_before_checkin():
-    content = (SRC / "main.cc").read_text()
+    content = MAIN_CC.read_text()
     # Find within agent_main only (not the function definition above)
     agent_main_start = content.find("VOID agent_main(")
     assert agent_main_start > 0, "agent_main not found"
@@ -234,14 +241,14 @@ def test_guardrails_called_before_checkin():
 
 
 def test_guardrails_include_in_main():
-    content = (SRC / "main.cc").read_text()
+    content = MAIN_CC.read_text()
     assert '#include "evasion/guardrails.h"' in content, "main.cc missing guardrails.h include"
 
 
 # ── Resilience: Checkin Retry ──
 
 def test_checkin_retry_loop():
-    content = (SRC / "main.cc").read_text()
+    content = MAIN_CC.read_text()
     # Should have a retry loop with ~6 attempts
     assert "max_checkin" in content or "checkin_attempt" in content or "attempt" in content, \
         "main.cc missing checkin retry loop"
@@ -250,7 +257,7 @@ def test_checkin_retry_loop():
 
 def test_checkin_retry_exits_on_failure():
     """If all retries fail, agent should exit silently."""
-    content = (SRC / "main.cc").read_text()
+    content = MAIN_CC.read_text()
     # After retry loop, should check Connected and exit
     # Look for the pattern: retries exhausted -> exit
     assert "ExitProcess" in content or "ExitThread" in content, \
@@ -284,7 +291,7 @@ def test_azure_blob_retry():
 # ── Jitter ──
 
 def test_jitter_applied_in_sleep():
-    content = (SRC / "evasion" / "sleep.cc").read_text()
+    content = SLEEP_CC.read_text()
     assert "jitter" in content.lower(), "sleep.cc missing jitter implementation"
     assert "rdtsc" in content.lower() or "GetTickCount" in content, \
         "sleep.cc should use rdtsc or GetTickCount for randomness"
@@ -331,7 +338,7 @@ def test_token_store_in_common_h():
 
 
 def test_token_store_in_dispatch():
-    content = (SRC / "dispatch.cc").read_text()
+    content = DISPATCH_CC.read_text()
     assert "token_store" in content
     assert "cmd_token_store" in content
 
@@ -364,84 +371,58 @@ def test_shell_token_aware():
 
 
 # ── SOCKS5 Proxy ──
+# v2 intentional design: the native SOCKS relay engine (v1 socks.h/socks.cc)
+# was dropped from the v2 C agent — config.h keeps INCLUDE_CMD_SOCKS commented
+# out and dispatch.cc does not register "socks". The SOCKS command survives on
+# the Mythic/container side: agent_functions/socks.py tasks it and
+# translator/translator.py still carries the TLV_TYPE_SOCKS wire format, and
+# the agent's config/common headers retain the INCLUDE_SOCKS_PROXY hooks.
 
-def test_socks_h_exists():
-    path = INC / "socks.h"
-    assert path.exists()
-    content = path.read_text()
-    assert "socks_init" in content
-    assert "socks_poll" in content
-    assert "SOCKS_CTX" in content or "socks_ctx" in content.lower()
-
-
-def test_socks_cc_exists():
-    path = SRC / "socks.cc"
-    assert path.exists()
-    content = path.read_text()
-    assert "socks_init" in content
-    assert "socks_handle_downstream" in content or "socks_handle" in content
-    assert "socks_poll" in content
-    assert "ws2_32" in content.lower() or "WS2_32" in content
+def test_socks_mythic_side_plumbing():
+    socks_py = AGENT_FUNCS / "socks.py"
+    assert socks_py.exists(), "socks.py (Mythic side) missing"
+    content = socks_py.read_text()
+    assert 'cmd = "socks"' in content
+    translator = TRANSLATOR.read_text()
+    assert "TLV_TYPE_SOCKS" in translator or "TLV_SOCKS" in translator
 
 
-def test_socks_in_config_h():
-    content = (INC / "config.h").read_text()
-    assert "INCLUDE_SOCKS_PROXY" in content
-    assert "INCLUDE_CMD_SOCKS" in content
-
-
-def test_socks_in_dispatch():
-    content = (SRC / "dispatch.cc").read_text()
-    assert "cmd_socks" in content
-
-
-def test_socks_in_common_h():
-    content = (INC / "common.h").read_text()
-    assert "pSocksCtx" in content
-
-
-def test_socks_in_main_loop():
-    content = (SRC / "main.cc").read_text()
-    assert "TLV_SOCKS" in content or "socks_poll" in content
-
-
-def test_socks_in_translator():
-    translator = ROOT.parent / "translator" / "translator.py"
-    content = translator.read_text()
-    assert "TLV_TYPE_SOCKS" in content or "TLV_SOCKS" in content
-    assert "socks" in content
-
-
-def test_socks_pic_safe():
-    content = (SRC / "socks.cc").read_text()
-    assert "GetProcAddress" in content or "resolve_function" in content
-    assert "xstr" in content.lower() or "XSTR" in content
+def test_socks_native_hooks_retained_but_disabled():
+    """v2 keeps the config/common hooks so a future native relay can be
+    re-enabled, but the engine must stay compiled out by default."""
+    config = (INC / "config.h").read_text()
+    assert "#ifdef INCLUDE_CMD_SOCKS" in config
+    common = (INC / "common.h").read_text()
+    assert "pSocksCtx" in common
+    assert (SRC / "socks.cc").exists() is False, \
+        "v2 dropped the native socks engine; unexpected socks.cc in src/"
+    dispatch = DISPATCH_CC.read_text()
+    assert '_register(XSTR("socks")' not in dispatch, \
+        "socks registered in dispatch but no native engine exists"
 
 
 # ── Reverse Port Forwarding ──
-
-TRANSLATOR = ROOT.parent / "translator" / "translator.py"
 
 
 def test_rpfwd_h_exists():
     path = INC / "rpfwd.h"
     assert path.exists()
     content = path.read_text()
-    assert "rpfwd_init" in content or "rpfwd_start" in content
+    assert "rpfwd_start" in content or "rpfwd_init" in content
     assert "rpfwd_poll" in content
     assert "RPFWD_CTX" in content or "rpfwd_ctx" in content.lower()
 
 
 def test_rpfwd_cc_exists():
-    path = SRC / "rpfwd.cc"
-    assert path.exists()
+    path = RPFWD_CC
+    assert path.exists(), "v2 moved the rpfwd engine to src/pivot/rpfwd.cc"
     content = path.read_text()
     assert "rpfwd_start" in content
     assert "rpfwd_poll" in content
-    assert "rpfwd_handle_downstream" in content or "rpfwd_handle" in content
-    assert "bind" in content.lower()
-    assert "listen" in content.lower()
-    assert "accept" in content.lower()
+    assert "rpfwd_build_upstream" in content
+    assert '"bind"' in content
+    assert '"listen"' in content
+    assert '"accept"' in content
 
 
 def test_rpfwd_in_config_h():
@@ -451,7 +432,7 @@ def test_rpfwd_in_config_h():
 
 
 def test_rpfwd_in_dispatch():
-    content = (SRC / "dispatch.cc").read_text()
+    content = DISPATCH_CC.read_text()
     assert "cmd_rportfwd" in content
 
 
@@ -461,8 +442,8 @@ def test_rpfwd_in_common_h():
 
 
 def test_rpfwd_in_main_loop():
-    content = (SRC / "main.cc").read_text()
-    assert "TLV_RPFWD" in content
+    content = MAIN_CC.read_text()
+    assert "TLV_TYPE_RPFWD" in content
     assert "rpfwd_poll" in content or "rpfwd_build_upstream" in content
 
 
@@ -473,16 +454,15 @@ def test_rpfwd_in_translator():
 
 
 def test_rpfwd_pic_safe():
-    content = (SRC / "rpfwd.cc").read_text()
+    content = RPFWD_CC.read_text()
     assert "GetProcAddress" in content or "resolve_function" in content
     assert "xstr" in content.lower() or "XSTR" in content
 
 
 def test_rpfwd_winsock_shared_guards():
-    """SOCKS and rpfwd headers should coexist without duplicate typedefs."""
-    socks_h = (INC / "socks.h").read_text()
+    """rpfwd.h owns the shared Winsock typedef guards (v1 had socks.h as a
+    second consumer; v2 dropped the native socks engine, so rpfwd.h carries
+    the guard alone)."""
     rpfwd_h = (INC / "rpfwd.h").read_text()
-    # At least one of them should have include guards for shared Winsock types
-    has_guard = ("_WS_STRUCTS_DEFINED" in socks_h or "_WS_STRUCTS_DEFINED" in rpfwd_h or
-                 "WS_TYPES" in socks_h or "WS_TYPES" in rpfwd_h)
-    assert has_guard, "SOCKS and rpfwd headers need shared Winsock typedef guards"
+    assert "_WS_STRUCTS_DEFINED" in rpfwd_h or "WS_TYPES" in rpfwd_h, \
+        "rpfwd.h needs shared Winsock typedef guards"
