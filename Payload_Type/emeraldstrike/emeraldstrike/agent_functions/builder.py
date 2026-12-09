@@ -10,7 +10,7 @@ import logging
 import io
 import secrets
 import base64 as b64mod
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from mythic_container.PayloadBuilder import *
 from mythic_container.MythicCommandBase import *
@@ -25,6 +25,71 @@ logger = logging.getLogger("emeraldstrike.builder")
 # Imports cleanly without mythic_container.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "build"))
 import esbuild
+
+# ---- mythic_container 0.2.11rc5 compat shim (P5 v4 container hardening) ---
+# 0.2.11rc5's BuildParameter predates the group_name / supported_os /
+# ui_position / hide_conditions fields and ships no HideCondition class, but
+# the Mythic server this container targets (v3.4.36, recv_pt_sync.go) reads
+# all of them straight off the payload-type sync message. Patch the pinned
+# class here instead of forking requirements.txt, so parameter grouping and
+# conditional visibility survive the pin. If the pin is ever bumped to a
+# mythic_container that natively supports these fields, delete this block.
+from enum import Enum as _Enum
+
+if not hasattr(BuildParameter, "_emeraldstrike_pinned_shim"):
+
+    class HideConditionOperand(_Enum):
+        # operand strings per the server contract: eq, neq, in, nin
+        EQ = "eq"
+        NotEQ = "neq"
+        In = "in"
+        NotIn = "nin"
+
+    class HideCondition:
+        def __init__(self, name, operand, value, choices=None):
+            self.name = name
+            self.operand = (
+                operand.value if isinstance(operand, HideConditionOperand)
+                else str(operand)
+            )
+            self.value = value
+            self.choices = choices
+
+        def to_json(self):
+            return {
+                "name": self.name,
+                "operand": self.operand,
+                "value": self.value,
+                "choices": self.choices,
+            }
+
+    _orig_bp_init = BuildParameter.__init__
+    _orig_bp_to_json = BuildParameter.to_json
+
+    def _patched_bp_init(self, *args, **kwargs):
+        self.group_name = kwargs.pop("group_name", "") or ""
+        self.supported_os = kwargs.pop("supported_os", None)
+        self.ui_position = kwargs.pop("ui_position", 0)
+        self.hide_conditions = kwargs.pop("hide_conditions", None)
+        _orig_bp_init(self, *args, **kwargs)
+
+    def _patched_bp_to_json(self):
+        data = _orig_bp_to_json(self)
+        data["group_name"] = self.group_name
+        data["supported_os"] = self.supported_os
+        data["ui_position"] = self.ui_position
+        data["hide_conditions"] = (
+            [h.to_json() for h in self.hide_conditions]
+            if self.hide_conditions is not None
+            else None
+        )
+        return data
+
+    BuildParameter.__init__ = _patched_bp_init
+    BuildParameter.to_json = _patched_bp_to_json
+    BuildParameter._emeraldstrike_pinned_shim = True
+# ---- end compat shim ------------------------------------------------------
+
 
 
 async def _run_with_timeout(proc, timeout, label):
@@ -365,6 +430,39 @@ class EmeraldStrike(PayloadType):
         BuildStep(step_name="Wrapping", step_description="Producing final artifact"),
     ]
 
+    # mythic_container 0.2.11rc5's PayloadType.to_json() does not emit a
+    # "semver" key, but the Mythic server sync handler (recv_pt_sync.go,
+    # v3.4.36) reads `json:"semver"` straight off the sync message - without
+    # this override the agent's semver never reaches the server. Additive:
+    # older servers ignore the extra key.
+    def to_json(self):
+        data = super().to_json()
+        data["semver"] = self.semver
+        return data
+
+    def _build_metadata(self, output_type: str, arch: str, extra: dict = None) -> dict:
+        """Payload build metadata for the v4 container spec.
+
+        0.2.11rc5's BuildResponse has no dedicated build_metadata field yet,
+        so the dict is (a) attached to the response as a forward-compatible
+        attribute that matches the future BuildResponse(build_metadata=...)
+        kwarg name, and (b) serialized into build_stdout, which the pinned
+        container persists and shows the operator. Older Mythic servers that
+        ignore unknown fields lose nothing.
+        """
+        meta = {
+            "agent": self.name,
+            "semver": self.semver,
+            "output_type": output_type,
+            "architecture": arch,
+            "mythic_container_version": getattr(
+                __import__("mythic_container"), "containerVersion", None),
+            "built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        if extra:
+            meta.update(extra)
+        return meta
+
     async def build(self) -> BuildResponse:
         resp = BuildResponse(status=BuildStatus.Success)
 
@@ -684,6 +782,22 @@ class EmeraldStrike(PayloadType):
 
             ext_map = {"bin": "bin", "exe": "exe", "dll": "dll"}
             resp.updated_filename = f"emeraldstrike.{ext_map.get(output_type, 'bin')}"
+
+            # v4 container spec: report build metadata. The c2 profile name is
+            # included so the artifact can be traced back to its profile.
+            build_meta = self._build_metadata(
+                output_type, arch, extra={
+                    "c2_profile": c2_profile_name,
+                    "loader_type": loader_type,
+                    "artifact_size_bytes": len(resp.payload or b""),
+                    "filename": resp.updated_filename,
+                },
+            )
+            # Forward-compatible attr: matches the future
+            # BuildResponse(build_metadata=...) kwarg in newer containers.
+            resp.build_metadata = build_meta
+            resp.build_stdout = (resp.build_stdout + "\n" if resp.build_stdout else "") + \
+                "build_metadata: " + json.dumps(build_meta, sort_keys=True)
 
             await SendMythicRPCPayloadUpdatebuildStep(MythicRPCPayloadUpdateBuildStepMessage(
                 PayloadUUID=self.uuid,
